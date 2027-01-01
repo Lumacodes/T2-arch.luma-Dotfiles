@@ -14,9 +14,9 @@ background-opacity = 0.80
 background-blur = false
 window-vsync = false
 alpha-blending = linear-corrected
-minimum-contrast = 1.1
+minimum-contrast = 1.15
 
-# Frameless minimal window (no titlebar, Hyprland-clean)
+# Frameless minimal window (no titlebar, Hyprland/Sway-clean)
 window-decoration = none
 gtk-titlebar = false
 gtk-titlebar-hide-when-maximized = true
@@ -36,9 +36,11 @@ cursor-style = bar
 cursor-style-blink = false
 cursor-opacity = 0.9
 mouse-hide-while-typing = true
-unfocused-split-opacity = 0.82
+unfocused-split-opacity = 0.84
 confirm-close-surface = false
 resize-overlay = never
+selection-clear-on-typing = true
+clipboard-trim-trailing-spaces = true
 copy-on-select = clipboard
 link-url = true
 shell-integration-features = cursor,sudo,title,path

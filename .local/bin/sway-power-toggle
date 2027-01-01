@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Toggle power-saver <-> balanced profile from Waybar battery click and sync hardware tunings.
+set -euo pipefail
+
+cur=$(powerprofilesctl get 2>/dev/null || echo "balanced")
+if [[ "$cur" == "power-saver" ]]; then
+    powerprofilesctl set balanced
+    next="balanced"
+else
+    powerprofilesctl set power-saver
+    next="power-saver"
+fi
+
+if [[ -x /usr/local/bin/t2-power-tune ]]; then
+    sudo -n /usr/local/bin/t2-power-tune auto 2>/dev/null || true
+fi
+
+notify-send "Power Profile" "Switched to $next" 2>/dev/null || true

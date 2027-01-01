@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Launch Sway with Intel-iGPU-only environment BEFORE wlroots opens DRM devices.
+set -euo pipefail
+
+export PATH="$HOME/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/bin"
+export WLR_DRM_DEVICES="/dev/dri/by-path/pci-0000:00:02.0-card"
+export VK_ICD_FILENAMES="/usr/share/vulkan/icd.d/intel_hasvk_icd.json:/usr/share/vulkan/icd.d/intel_icd.json"
+export LIBVA_DRIVER_NAME="iHD"
+export XCURSOR_THEME="Adwaita"
+export XCURSOR_SIZE="26"
+
+ENV_CONF="$HOME/.config/environment.d/80-sway-wlroots.conf"
+if [[ -r "$ENV_CONF" ]]; then
+    while IFS='=' read -r k v; do
+        [[ -z "$k" || "$k" == \#* ]] && continue
+        export "$k=$v"
+    done < "$ENV_CONF"
+fi
+
+exec /usr/bin/sway "$@"

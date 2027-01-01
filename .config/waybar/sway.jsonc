@@ -1,33 +1,75 @@
 {
     "layer": "top",
     "position": "top",
-    "height": 34,
+    "height": 36,
     "margin-top": 8,
-    "margin-left": 14,
-    "margin-right": 14,
-    "spacing": 4,
+    "margin-left": 16,
+    "margin-right": 16,
+    "spacing": 6,
 
     "modules-left": [
-        "custom/launcher",
-        "sway/workspaces",
+        "group/spaces",
         "sway/mode",
         "sway/window"
     ],
     "modules-center": [
-        "mpris",
-        "clock"
+        "group/island"
     ],
     "modules-right": [
-        "custom/gpu",
-        "backlight",
-        "pulseaudio",
-        "network",
-        "bluetooth",
-        "battery",
-        "tray",
-        "custom/notifications",
-        "custom/power"
+        "group/telemetry",
+        "group/status",
+        "group/actions"
     ],
+
+    "group/spaces": {
+        "orientation": "horizontal",
+        "modules": [
+            "custom/launcher",
+            "sway/workspaces"
+        ]
+    },
+
+    "group/island": {
+        "orientation": "horizontal",
+        "modules": [
+            "mpris",
+            "clock"
+        ]
+    },
+
+    "group/telemetry": {
+        "orientation": "horizontal",
+        "drawer": {
+            "transition-duration": 260,
+            "children-class": "telemetry-child",
+            "transition-left-to-right": false
+        },
+        "modules": [
+            "custom/gpu",
+            "cpu",
+            "memory"
+        ]
+    },
+
+    "group/status": {
+        "orientation": "horizontal",
+        "modules": [
+            "network",
+            "bluetooth",
+            "pulseaudio",
+            "battery"
+        ]
+    },
+
+    "group/actions": {
+        "orientation": "horizontal",
+        "modules": [
+            "tray",
+            "custom/clipboard",
+            "custom/notifications",
+            "custom/power"
+        ]
+    },
 
     "custom/launcher": {
         "format": "󰣇",
@@ -38,19 +80,14 @@
     "sway/workspaces": {
         "disable-scroll": false,
         "all-outputs": true,
-        "format": "{icon}",
-        "format-icons": {
-            "1": "1",
-            "2": "2",
-            "3": "3",
-            "4": "4",
-            "5": "5",
-            "6": "6",
-            "7": "7",
-            "8": "8",
-            "9": "9",
-            "default": "•"
-        }
+        "on-scroll-up": "/home/luma/.local/bin/sway-workspace prev",
+        "on-scroll-down": "/home/luma/.local/bin/sway-workspace next",
+        "persistent-workspaces": {
+            "1": [],
+            "2": [],
+            "3": []
+        },
+        "format": "{name}"
     },
 
     "sway/mode": {
@@ -58,12 +95,17 @@
     },
 
     "sway/window": {
-        "max-length": 36,
+        "max-length": 18,
+        "icon": true,
+        "icon-size": 14,
         "rewrite": {
-            "(.*) — Mozilla Firefox": "󰈹  $1",
-            "(.*) - Mozilla Firefox": "󰈹  $1",
-            "ghostty": "󰆍  Ghostty",
-            "": ""
+            "(.*) — Mozilla Firefox": "Firefox",
+            "(.*) - Mozilla Firefox": "Firefox",
+            "(.*) - Nvim": "Neovim",
+            "(.*) — Nautilus": "Files",
+            "(.*) — Visual Studio Code": "VS Code",
+            "ghostty": "Ghostty",
+            "^$": ""
         }
     },
 
@@ -75,60 +117,72 @@
             "firefox": "󰎈",
             "spotify": "󰓇"
         },
-        "max-length": 28,
+        "max-length": 22,
         "on-click": "playerctl play-pause",
         "on-scroll-up": "playerctl next",
         "on-scroll-down": "playerctl previous"
     },
 
     "clock": {
-        "interval": 60,
-        "format": "{:%I:%M %p  ·  %a %d}",
-        "tooltip-format": "<tt><small>{calendar}</small></tt>"
+        "interval": 30,
+        "format": "{0:%I:%M %p}  <span alpha='55%'>·</span>  {0:%a %d}",
+        "tooltip-format": "<big>{:%B %Y}</big>\n<tt><small>{calendar}</small></tt>"
     },
 
     "custom/gpu": {
         "exec": "/home/luma/.local/bin/t2-gpu-status",
         "return-type": "json",
-        "interval": 20,
+        "interval": 15,
         "signal": 9,
         "on-click": "/home/luma/.local/bin/t2-gpu-toggle",
-        "format": "󰍛 {text}"
+        "format": "󰍛  {text}"
     },
 
-    "backlight": {
-        "device": "gmux_backlight",
-        "format": "󰃟 {percent}%",
-        "on-scroll-up": "brightnessctl -d gmux_backlight set +5%",
-        "on-scroll-down": "brightnessctl -d gmux_backlight set 5%-"
+    "cpu": {
+        "interval": 5,
+        "format": " {usage}%"
     },
 
-    "pulseaudio": {
-        "format": "󰕾 {volume}%",
-        "format-muted": "󰖁",
-        "on-click": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
-        "on-click-right": "pavucontrol"
+    "memory": {
+        "interval": 10,
+        "format": " {used:0.1f}G"
     },
 
     "network": {
-        "interval": 30,
-        "format-wifi": "󰖩 {signalStrength}%",
+        "interval": 20,
+        "format-wifi": "󰖩",
         "format-ethernet": "󰈀",
         "format-disconnected": "󰖪",
-        "tooltip-format": "{ifname}: {essid} ({ipaddr})",
+        "tooltip-format-wifi": "{essid} ({signalStrength}%) · {ipaddr}",
+        "tooltip-format-ethernet": "{ifname} · {ipaddr}",
+        "tooltip-format-disconnected": "Disconnected",
         "on-click": "nm-connection-editor"
     },
 
     "bluetooth": {
         "format": "󰂯",
-        "format-connected": "󰂱 {num_connections}",
+        "format-connected": "󰂱",
         "format-off": "󰂲",
-        "tooltip-format-connected": "{device_enumerate}",
+        "tooltip-format": "{controller_alias}: {status}",
+        "tooltip-format-connected": "{num_connections} connected:\n{device_enumerate}",
+        "tooltip-format-enumerate-connected": "{device_alias}",
         "on-click": "/home/luma/.local/bin/sway-bt-menu"
     },
 
+    "pulseaudio": {
+        "format": "{icon} {volume}%",
+        "format-muted": "󰖁",
+        "format-icons": {
+            "headphone": "󰋋",
+            "default": ["󰕿", "󰖀", "󰕾"]
+        },
+        "tooltip-format": "Volume: {volume}%",
+        "on-click": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
+        "on-click-right": "pavucontrol"
+    },
+
     "battery": {
-        "interval": 60,
+        "interval": 30,
         "states": {
             "warning": 25,
             "critical": 12
@@ -136,12 +190,20 @@
         "format": "{icon} {capacity}%",
         "format-charging": "󰂄 {capacity}%",
         "format-plugged": "󰚥 {capacity}%",
-        "format-icons": ["󰁺", "󰁼", "󰁾", "󰂀", "󰁹"]
+        "format-icons": ["󰁺", "󰁼", "󰁾", "󰂀", "󰁹"],
+        "tooltip-format": "{timeTo} · {power:.1f}W (click: power profile)",
+        "on-click": "/home/luma/.local/bin/sway-power-toggle"
     },
 
     "tray": {
         "icon-size": 14,
         "spacing": 8
+    },
+
+    "custom/clipboard": {
+        "format": "󰅍",
+        "tooltip": false,
+        "on-click": "/home/luma/.local/bin/sway-cliphist"
     },
 
     "custom/notifications": {

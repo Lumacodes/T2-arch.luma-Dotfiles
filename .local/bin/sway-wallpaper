@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Lightweight Obsidian Sage wallpaper picker for Sway via fuzzel.
+# Lightweight wallpaper picker for Sway via fuzzel + sway-theme-sync.
 set -euo pipefail
 
 WALL_CONF="$HOME/.config/sway/wallpaper.conf"
 DIRS=("$HOME/Pictures" "$HOME/Downloads" "/usr/share/backgrounds")
 
-list=$(find "${DIRS[@]}" -maxdepth 2 -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \) 2>/dev/null | sort -u)
+list=$(find "${DIRS[@]}" -maxdepth 3 -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \) 2>/dev/null | sort -u)
 [[ -n "$list" ]] || { notify-send "Wallpaper" "No images found"; exit 0; }
 
 display=$(printf '%s\n' "$list" | sed "s|^$HOME|~|")
@@ -13,6 +13,12 @@ chosen_disp=$(printf '%s\n' "$display" | fuzzel --dmenu --prompt="󰸉  " --line
 [[ -n "$chosen_disp" ]] || exit 0
 
 chosen="${chosen_disp/#\~/$HOME}"
-swaymsg "output eDP-1 bg \"$chosen\" fill #0b0f0c"
-printf 'output eDP-1 bg "%s" fill #0b0f0c\n' "$chosen" > "$WALL_CONF"
+mkdir -p "$(dirname "$WALL_CONF")"
+if swaymsg "output eDP-1 bg \"$chosen\" fill #0b0f0c" >/dev/null 2>&1; then
+    printf 'output eDP-1 bg "%s" fill #0b0f0c\n' "$chosen" > "$WALL_CONF"
+else
+    swaymsg "output * bg \"$chosen\" fill #0b0f0c" >/dev/null
+    printf 'output * bg "%s" fill #0b0f0c\n' "$chosen" > "$WALL_CONF"
+fi
+"$HOME/.local/bin/sway-theme-sync" "$chosen"
 notify-send "Wallpaper" "$(basename "$chosen")"

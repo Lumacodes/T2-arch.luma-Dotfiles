@@ -20,7 +20,7 @@ link_with_backup() {
 }
 
 # 1. Shell configs
-for f in .bashrc .bash_profile; do
+for f in .bashrc .bash_profile .inputrc; do
     if [ -f "$DOTFILES_DIR/$f" ]; then
         link_with_backup "$DOTFILES_DIR/$f" "$HOME/$f"
     fi

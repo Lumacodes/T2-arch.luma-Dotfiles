@@ -1,0 +1,14 @@
+/* Auto-generated from active wallpaper by sway-theme-sync */
+@define-color nc_bg rgba(6, 19, 26, 0.78);
+@define-color nc_surface rgba(13, 27, 35, 0.82);
+@define-color nc_card rgba(13, 27, 35, 0.85);
+@define-color nc_card_alt #182830;
+@define-color nc_border rgba(96, 214, 139, 0.24);
+@define-color nc_border_subtle #182830;
+@define-color nc_accent #60d68b;
+@define-color nc_accent_soft #00d9ef;
+@define-color nc_hover #0e3e22;
+@define-color nc_fg #dce6df;
+@define-color nc_fg_muted #c8d3ca;
+@define-color nc_fg_dim #5a6e79;
+@define-color nc_urgent rgba(246, 118, 86, 0.65);

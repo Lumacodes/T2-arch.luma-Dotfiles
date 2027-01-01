@@ -1,30 +1,30 @@
-/* Obsidian Sage Editorial — GTK 3/4 Override (unifies Nautilus, Pavucontrol & dialogs) */
-@define-color accent_color #aeceb8;
-@define-color accent_fg_color #0b0f0c;
-@define-color accent_bg_color #aeceb8;
-@define-color destructive_bg_color #fa746f;
-@define-color destructive_fg_color #0b0f0c;
-@define-color error_bg_color #fa746f;
-@define-color error_fg_color #0b0f0c;
+/* Auto-generated from active wallpaper by sway-theme-sync */
+@define-color accent_color #60d68b;
+@define-color accent_fg_color #071009;
+@define-color accent_bg_color #60d68b;
+@define-color destructive_bg_color #f67656;
+@define-color destructive_fg_color #071009;
+@define-color error_bg_color #f67656;
+@define-color error_fg_color #071009;
 
-@define-color window_bg_color #0b0f0c;
-@define-color window_fg_color #e9f3ea;
-@define-color view_bg_color #101612;
-@define-color view_fg_color #e9f3ea;
-@define-color headerbar_bg_color #0b0f0c;
-@define-color headerbar_fg_color #e9f3ea;
-@define-color sidebar_bg_color #141c17;
-@define-color sidebar_fg_color #e9f3ea;
-@define-color secondary_sidebar_bg_color #101612;
-@define-color secondary_sidebar_fg_color #e9f3ea;
-@define-color card_bg_color #141c17;
-@define-color card_fg_color #e9f3ea;
-@define-color overview_bg_color #141c17;
-@define-color overview_fg_color #e9f3ea;
-@define-color popover_bg_color #141c17;
-@define-color popover_fg_color #e9f3ea;
-@define-color dialog_bg_color #101612;
-@define-color dialog_fg_color #e9f3ea;
+@define-color window_bg_color #06131a;
+@define-color window_fg_color #dce6df;
+@define-color view_bg_color #09171e;
+@define-color view_fg_color #dce6df;
+@define-color headerbar_bg_color #06131a;
+@define-color headerbar_fg_color #dce6df;
+@define-color sidebar_bg_color #0d1b23;
+@define-color sidebar_fg_color #dce6df;
+@define-color secondary_sidebar_bg_color #09171e;
+@define-color secondary_sidebar_fg_color #dce6df;
+@define-color card_bg_color #0d1b23;
+@define-color card_fg_color #dce6df;
+@define-color overview_bg_color #0d1b23;
+@define-color overview_fg_color #dce6df;
+@define-color popover_bg_color #0d1b23;
+@define-color popover_fg_color #dce6df;
+@define-color dialog_bg_color #09171e;
+@define-color dialog_fg_color #dce6df;
 
 @define-color headerbar_backdrop_color @window_bg_color;
 @define-color sidebar_backdrop_color @sidebar_bg_color;
@@ -32,12 +32,12 @@
 @define-color theme_unfocused_text_color @view_fg_color;
 @define-color theme_unfocused_bg_color @window_bg_color;
 @define-color theme_unfocused_base_color @window_bg_color;
-@define-color theme_unfocused_selected_bg_color #3c5947;
-@define-color theme_unfocused_selected_fg_color #cbebd4;
+@define-color theme_unfocused_selected_bg_color #0e3e22;
+@define-color theme_unfocused_selected_fg_color #edf4ef;
 
 .navigation-sidebar row:selected,
 .navigation-sidebar child:selected,
 .navigation-sidebar flowboxchild:selected {
-  background-color: #3c5947;
-  color: #cbebd4;
+  background-color: #0e3e22;
+  color: #edf4ef;
 }

@@ -1,0 +1,11 @@
+[Unit]
+Description=Apply T2 MacBook Pro battery/AC power tuning
+After=multi-user.target power-profiles-daemon.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/t2-power-tune auto
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

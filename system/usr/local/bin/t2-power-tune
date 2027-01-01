@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# System-level power & battery tuning for MacBookPro16,1 (T2 Arch Linux).
+# Never modifies charge_control_end_threshold or BCM4364 Wi-Fi powersave.
+set -euo pipefail
+
+MODE="${1:-auto}"
+if [[ "$MODE" == "auto" ]]; then
+    if [[ "$(cat /sys/class/power_supply/AC/online 2>/dev/null || echo 1)" == "0" ]]; then
+        MODE="battery"
+    else
+        MODE="ac"
+    fi
+fi
+
+RAPL="/sys/class/powercap/intel-rapl:0"
+DGPU="/sys/bus/pci/devices/0000:03:00.0"
+
+set_if_writable() {
+    local val="$1" path="$2"
+    [[ -w "$path" ]] && printf '%s\n' "$val" > "$path" 2>/dev/null || true
+}
+
+# Keep AMD Radeon Pro 5300M quiescent at idle in both modes (unless perf requested via t2-thermal-mode)
+if [[ -d "$DGPU" ]]; then
+    set_if_writable "auto" "$DGPU/power/control"
+    set_if_writable "low" "$DGPU/power_dpm_force_performance_level"
+fi
+if [[ -d /sys/bus/pci/devices/0000:03:00.1 ]]; then
+    set_if_writable "auto" "/sys/bus/pci/devices/0000:03:00.1/power/control"
+fi
+
+# Disable NMI watchdog (eliminates periodic timer interrupts)
+set_if_writable "0" "/proc/sys/kernel/nmi_watchdog"
+
+case "$MODE" in
+    battery)
+        # Intel RAPL: 25W sustained / 40W burst — cool, silent, crisp 60fps UI
+        set_if_writable "25000000" "$RAPL/constraint_0_power_limit_uw"
+        set_if_writable "40000000" "$RAPL/constraint_1_power_limit_uw"
+
+        # Aggressive PCIe ASPM (powersupersave if supported, else powersave)
+        if grep -q 'powersupersave' /sys/module/pcie_aspm/parameters/policy 2>/dev/null; then
+            set_if_writable "powersupersave" "/sys/module/pcie_aspm/parameters/policy"
+        else
+            set_if_writable "powersave" "/sys/module/pcie_aspm/parameters/policy"
+        fi
+
+        # Coalesce NVMe writebacks & enable laptop mode
+        set_if_writable "1500" "/proc/sys/vm/dirty_writeback_centisecs"
+        set_if_writable "5" "/proc/sys/vm/laptop_mode"
+
+        # Audio codec rapid power-down (1s)
+        set_if_writable "1" "/sys/module/snd_hda_intel/parameters/power_save"
+
+        # Enable runtime PM on PCI devices (skip USB host controllers/HID to protect T2 keyboard/trackpad)
+        for dev in /sys/bus/pci/devices/*; do
+            cls="$(cat "$dev/class" 2>/dev/null || echo "")"
+            [[ "$cls" == 0x0c03* ]] && continue
+            set_if_writable "auto" "$dev/power/control"
+        done
+
+        # Switch power-profiles-daemon if available
+        if command -v powerprofilesctl >/dev/null 2>&1; then
+            powerprofilesctl set power-saver 2>/dev/null || true
+        fi
+        ;;
+    ac)
+        # Intel RAPL: 35W sustained / 60W burst (matches thermal-fix.sh)
+        set_if_writable "35000000" "$RAPL/constraint_0_power_limit_uw"
+        set_if_writable "60000000" "$RAPL/constraint_1_power_limit_uw"
+
+        set_if_writable "powersave" "/sys/module/pcie_aspm/parameters/policy"
+        set_if_writable "500" "/proc/sys/vm/dirty_writeback_centisecs"
+        set_if_writable "0" "/proc/sys/vm/laptop_mode"
+        set_if_writable "10" "/sys/module/snd_hda_intel/parameters/power_save"
+
+        if command -v powerprofilesctl >/dev/null 2>&1; then
+            powerprofilesctl set balanced 2>/dev/null || true
+        fi
+        ;;
+    *)
+        echo "Usage: $0 {auto|battery|ac}" >&2
+        exit 2
+        ;;
+esac

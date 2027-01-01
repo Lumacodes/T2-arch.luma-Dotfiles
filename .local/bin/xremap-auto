@@ -1,12 +1,20 @@
 #!/usr/bin/env bash
 # Auto-selects the right xremap backend (Niri vs wlroots/Sway) using one shared config.
+# Under Sway, Super+{Left,Right,Up,Down} is stripped so Cmd+Arrow focus binds reach Sway directly.
 set -euo pipefail
 
 CFG="${1:-$HOME/.config/xremap/config.yml}"
+
+sway_cfg() {
+    local out="${XDG_RUNTIME_DIR:-/tmp}/xremap-sway.yml"
+    grep -vE '^[[:space:]]*Super-(Left|Right|Up|Down):' "$CFG" > "$out"
+    printf '%s\n' "$out"
+}
+
 if [[ -n "${NIRI_SOCKET:-}" ]] && [[ -x "$HOME/.local/bin/xremap-niri" ]]; then
     exec "$HOME/.local/bin/xremap-niri" --watch=device "$CFG"
 elif [[ -n "${SWAYSOCK:-}" ]] && command -v xremap >/dev/null 2>&1; then
-    exec /usr/bin/xremap --watch=device "$CFG"
+    exec /usr/bin/xremap --watch=device "$(sway_cfg)"
 else
     # Fallback: probe live sockets if started from systemd --user before env import
     uid=$(id -u)
@@ -17,7 +25,7 @@ else
         exec "$HOME/.local/bin/xremap-niri" --watch=device "$CFG"
     elif [[ -n "$sway_sock" ]] && command -v xremap >/dev/null 2>&1; then
         export SWAYSOCK="$sway_sock"
-        exec /usr/bin/xremap --watch=device "$CFG"
+        exec /usr/bin/xremap --watch=device "$(sway_cfg)"
     fi
 fi
 

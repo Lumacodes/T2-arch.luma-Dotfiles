@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Smart wrapper around /usr/bin/dms:
+# - Under Niri (or whenever DMS shell is running), forwards transparently to /usr/bin/dms.
+# - Under Sway (when DMS shell is inactive), handles `dms ipc call wallpaper ...`
+#   from dfiles ("Set as Wallpaper") by applying the wallpaper via swaymsg + sway-theme-sync.
+set -euo pipefail
+
+REAL_DMS="/usr/bin/dms"
+
+dms_running() {
+    pgrep -f "dms-shell|quickshell.*dms" >/dev/null 2>&1
+}
+
+apply_sway_wallpaper() {
+    local output="eDP-1"
+    local img=""
+    local args=("$@")
+    local idx=0
+
+    # Parse `ipc call wallpaper set <path>` or `ipc call wallpaper setFor <output> <path>`
+    while (( idx < ${#args[@]} )); do
+        case "${args[idx]}" in
+            setFor)
+                if (( idx + 2 < ${#args[@]} )); then
+                    output="${args[idx+1]}"
+                    img="${args[idx+2]}"
+                    break
+                fi
+                ;;
+            set|setAll)
+                if (( idx + 1 < ${#args[@]} )); then
+                    img="${args[idx+1]}"
+                    break
+                fi
+                ;;
+        esac
+        ((idx++))
+    done
+
+    # Fallback: last argument that points to an existing regular file
+    if [[ -z "$img" || ! -f "$img" ]]; then
+        for a in "${args[@]}"; do
+            if [[ -f "$a" ]]; then
+                img="$a"
+            fi
+        done
+    fi
+
+    [[ -n "$img" && -f "$img" ]] || {
+        echo "dms-sway-wrapper: wallpaper file not found" >&2
+        exit 1
+    }
+
+    img="$(realpath "$img")"
+    [[ -n "$output" ]] || output="eDP-1"
+
+    local wall_conf="$HOME/.config/sway/wallpaper.conf"
+    mkdir -p "$(dirname "$wall_conf")"
+
+    if ! swaymsg "output \"$output\" bg \"$img\" fill #0b0f0c" >/dev/null 2>&1; then
+        output="*"
+        swaymsg "output * bg \"$img\" fill #0b0f0c" >/dev/null
+    fi
+
+    printf 'output %s bg "%s" fill #0b0f0c\n' "$output" "$img" > "$wall_conf"
+    "$HOME/.local/bin/sway-theme-sync" "$img" || true
+    notify-send "Wallpaper" "$(basename "$img")" 2>/dev/null || true
+}
+
+if [[ -n "${SWAYSOCK:-}" ]] && ! dms_running; then
+    if [[ "${1:-}" == "ipc" && "${2:-}" == "call" && "${3:-}" == "wallpaper" ]]; then
+        shift 3
+        apply_sway_wallpaper "$@"
+        exit 0
+    fi
+fi
+
+exec "$REAL_DMS" "$@"

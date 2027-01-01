@@ -1,24 +1,37 @@
 #!/usr/bin/env bash
-# Enforce iGPU-only, low-heat, 60fps-smooth defaults when entering Sway.
+# Enforce iGPU-only, low-heat, battery-aware defaults when entering Sway.
 set -euo pipefail
 
 ENV_FILE="$HOME/.config/environment.d/90-t2-gpu.conf"
 INTEL_ICD="/usr/share/vulkan/icd.d/intel_hasvk_icd.json:/usr/share/vulkan/icd.d/intel_icd.json"
 
-# 1. Force AMD dGPU to DPM low + runtime PM auto (~0W idle) and cap Intel RAPL 35W/60W
-if [[ -x /usr/local/bin/t2-thermal-mode ]]; then
+# 1. Force AMD dGPU to DPM low + runtime PM auto (~0W idle) and cap Intel RAPL
+if [[ -x /usr/local/bin/t2-power-tune ]]; then
+    sudo -n /usr/local/bin/t2-power-tune auto 2>/dev/null || true
+elif [[ -x /usr/local/bin/t2-thermal-mode ]]; then
     sudo -n /usr/local/bin/t2-thermal-mode eco 2>/dev/null || true
 fi
 
-# 2. Use 'balanced' EPP (snappy short UI bursts for 60fps animations, drops to 800MHz idle)
+# 2. Match power profile to AC vs Battery state
 if command -v powerprofilesctl >/dev/null 2>&1; then
-    powerprofilesctl set balanced 2>/dev/null || true
+    ac_online="$(cat /sys/class/power_supply/AC/online 2>/dev/null || echo 1)"
+    if [[ "$ac_online" == "0" ]]; then
+        powerprofilesctl set power-saver 2>/dev/null || true
+    else
+        powerprofilesctl set balanced 2>/dev/null || true
+    fi
 fi
 
-# 3. Clear any dGPU offload overrides and pin Vulkan to Intel iGPU only
+# 3. Clear any dGPU offload overrides and pin Vulkan + VA-API to Intel iGPU only
 rm -f "$ENV_FILE"
 systemctl --user unset-environment DRI_PRIME MESA_VK_DEVICE_SELECT 2>/dev/null || true
-systemctl --user set-environment VK_ICD_FILENAMES="$INTEL_ICD" 2>/dev/null || true
-dbus-update-activation-environment --systemd VK_ICD_FILENAMES="$INTEL_ICD" 2>/dev/null || true
+systemctl --user set-environment \
+    PATH="$HOME/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/bin" \
+    VK_ICD_FILENAMES="$INTEL_ICD" \
+    LIBVA_DRIVER_NAME="iHD" 2>/dev/null || true
+dbus-update-activation-environment --systemd \
+    PATH="$HOME/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/bin" \
+    VK_ICD_FILENAMES="$INTEL_ICD" \
+    LIBVA_DRIVER_NAME="iHD" 2>/dev/null || true
 
 pkill -RTMIN+9 waybar 2>/dev/null || true

@@ -4,19 +4,20 @@
         "type": "small",
         "color": {
             "1": "cyan",
-            "2": "green"
+            "2": "blue"
         },
         "padding": {
             "top": 1,
-            "left": 1,
-            "right": 3
+            "left": 2,
+            "right": 4
         }
     },
     "display": {
         "separator": "  ·  ",
         "color": {
             "keys": "cyan",
-            "title": "green"
+            "title": "blue",
+            "separator": "bright_black"
         }
     },
     "modules": [
@@ -27,7 +28,7 @@
         },
         {
             "type": "custom",
-            "format": "────────────────────────────"
+            "format": "─────────────────────────────────"
         },
         {
             "type": "os",
@@ -50,6 +51,11 @@
             "key": "wm      "
         },
         {
+            "type": "display",
+            "key": "display ",
+            "compactType": "original-with-refresh-rate"
+        },
+        {
             "type": "terminal",
             "key": "term    "
         },
@@ -63,8 +69,17 @@
             "showPeCoreCount": false
         },
         {
+            "type": "gpu",
+            "key": "gpu     "
+        },
+        {
             "type": "memory",
             "key": "mem     "
+        },
+        {
+            "type": "disk",
+            "key": "disk    ",
+            "folders": "/"
         },
         {
             "type": "battery",

@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Sequential macOS/Niri-style workspace stepping (1..9) for Sway, including empty workspaces.
+set -euo pipefail
+
+action="${1:-next}"
+cur=$(swaymsg -t get_workspaces | jq -r '(.[] | select(.focused == true) | .num) // 1')
+if ! [[ "$cur" =~ ^[0-9]+$ ]] || (( cur < 1 )); then
+    cur=1
+fi
+
+case "$action" in
+    next|move-next)
+        target=$(( cur < 9 ? cur + 1 : 9 ))
+        ;;
+    prev|move-prev)
+        target=$(( cur > 1 ? cur - 1 : 1 ))
+        ;;
+    *)
+        echo "Usage: $0 {next|prev|move-next|move-prev}" >&2
+        exit 1
+        ;;
+esac
+
+if [[ "$action" == move-* ]]; then
+    exec swaymsg "move container to workspace number $target; workspace number $target" >/dev/null
+else
+    exec swaymsg "workspace number $target" >/dev/null
+fi

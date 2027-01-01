@@ -1,0 +1,395 @@
+#!/usr/bin/env python3
+"""
+Synchronize Waybar, Sway borders, Fuzzel, SwayNC, Swaylock, and Ghostty/Starship
+with the active Sway wallpaper using ghostty-harmonize's OKLCH extractor.
+"""
+import glob
+import importlib.machinery
+import importlib.util
+import os
+import re
+import signal
+import subprocess
+import sys
+
+HARMONIZE_BIN = os.path.expanduser("~/.local/bin/ghostty-harmonize")
+WALL_CONF = os.path.expanduser("~/.config/sway/wallpaper.conf")
+WAYBAR_COLORS = os.path.expanduser("~/.config/waybar/sway-colors.css")
+SWAY_COLORS = os.path.expanduser("~/.config/sway/colors.conf")
+SWAYNC_COLORS = os.path.expanduser("~/.config/swaync/sway-colors.css")
+SWAYOSD_COLORS = os.path.expanduser("~/.config/swayosd/sway-colors.css")
+FUZZEL_INI = os.path.expanduser("~/.config/fuzzel/fuzzel.ini")
+SWAYLOCK_CONF = os.path.expanduser("~/.config/swaylock/config")
+DMS_COLORS_CACHE = os.path.expanduser("~/.cache/dms/dms-colors.json")
+GTK3_CSS = os.path.expanduser("~/.config/gtk-3.0/obsidian-sage.css")
+GTK4_CSS = os.path.expanduser("~/.config/gtk-4.0/obsidian-sage.css")
+QT6_COLORS = os.path.expanduser("~/.config/qt6ct/colors/obsidian-sage.conf")
+
+
+def load_harmonizer():
+    loader = importlib.machinery.SourceFileLoader("ghostty_harmonize", HARMONIZE_BIN)
+    spec = importlib.util.spec_from_loader("ghostty_harmonize", loader)
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    return mod
+
+
+def hex_rgba(h: str, alpha: float) -> str:
+    h = h.strip().lstrip("#")
+    r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+    return f"rgba({r}, {g}, {b}, {alpha:.2f})"
+
+
+def hex8(h: str, alpha_hex: str = "ff") -> str:
+    return f"{h.strip().lstrip('#')}{alpha_hex}"
+
+
+def hex6(h: str) -> str:
+    return h.strip().lstrip("#")
+
+
+def find_wallpaper() -> str | None:
+    if len(sys.argv) > 1 and os.path.isfile(sys.argv[1]):
+        return sys.argv[1]
+    if os.path.isfile(WALL_CONF):
+        with open(WALL_CONF, "r", encoding="utf-8") as f:
+            txt = f.read()
+        m = re.search(r'\bbg\s+"([^"]+)"', txt) or re.search(r"\bbg\s+(\S+)", txt)
+        if m:
+            p = os.path.expanduser(m.group(1))
+            if os.path.isfile(p):
+                return p
+    return None
+
+
+def find_swaysock() -> str | None:
+    sock = os.environ.get("SWAYSOCK")
+    if sock and os.path.exists(sock):
+        return sock
+    runtime = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    socks = sorted(glob.glob(os.path.join(runtime, "sway-ipc.*.sock")), key=os.path.getmtime, reverse=True)
+    return socks[0] if socks else None
+
+
+def update_fuzzel(gh, bg: str, fg: str, fg_muted: str, fg_dim: str, accent: str, sel_bg: str, sel_fg: str) -> None:
+    if not os.path.isfile(FUZZEL_INI):
+        return
+    with open(FUZZEL_INI, "r", encoding="utf-8") as f:
+        text = f.read()
+    block = (
+        "[colors]\n"
+        f"background={hex8(bg, 'b2')}\n"
+        f"text={hex8(fg_muted)}\n"
+        f"message={hex8(fg_muted)}\n"
+        f"prompt={hex8(accent)}\n"
+        f"placeholder={hex8(fg_dim, 'cc')}\n"
+        f"input={hex8(fg)}\n"
+        f"match={hex8(accent)}\n"
+        f"selection={hex8(sel_bg, 'c8')}\n"
+        f"selection-text={hex8(sel_fg)}\n"
+        f"selection-match={hex8(fg)}\n"
+        f"counter={hex8(fg_dim)}\n"
+        f"border={hex8(accent, '48')}\n"
+    )
+    new_text = re.sub(r"\[colors\]\n(?:(?!\[).*\n?)*", block + "\n", text)
+    if new_text != text:
+        gh.atomic_write(FUZZEL_INI, new_text.rstrip() + "\n")
+
+
+def update_swaylock(
+    gh, bg: str, surface: str, card_alt: str, sel_bg: str, fg: str, fg_soft: str, accent: str, urgent: str, urgent_bg_hex: str
+) -> None:
+    if not os.path.isfile(SWAYLOCK_CONF):
+        return
+    with open(SWAYLOCK_CONF, "r", encoding="utf-8") as f:
+        lines = f.readlines()
+    mapping = {
+        "color": hex6(bg),
+        "inside-color": hex8(bg, "cc"),
+        "inside-clear-color": hex8(surface, "cc"),
+        "inside-ver-color": hex8(card_alt, "cc"),
+        "inside-wrong-color": hex8(urgent_bg_hex, "cc"),
+        "ring-color": hex6(card_alt),
+        "ring-clear-color": hex6(accent),
+        "ring-ver-color": hex6(sel_bg),
+        "ring-wrong-color": hex6(urgent),
+        "key-hl-color": hex6(accent),
+        "bs-hl-color": hex6(urgent),
+        "text-color": hex6(fg),
+        "text-clear-color": hex6(accent),
+        "text-ver-color": hex6(fg_soft),
+        "text-wrong-color": hex6(urgent),
+    }
+    out = []
+    for line in lines:
+        k, sep, _ = line.partition("=")
+        if sep and k.strip() in mapping:
+            out.append(f"{k.strip()}={mapping[k.strip()]}\n")
+        else:
+            out.append(line)
+    gh.atomic_write(SWAYLOCK_CONF, "".join(out))
+
+
+def main() -> int:
+    gh = load_harmonizer()
+    wp = find_wallpaper()
+    dna = gh.extract_wallpaper_dna(wp) if wp else None
+    if dna is None:
+        dna = gh.fallback_dna()
+
+    theme = gh.build_palette(dna)
+    pal = theme["palette"]
+
+    bg = theme["background"]
+    fg = theme["foreground"]
+    accent = theme["cursor-color"]
+    sel_bg = theme["selection-background"]
+    sel_fg = theme["selection-foreground"]
+    fg_muted = pal[7]
+    fg_dim = pal[8]
+    accent_soft = pal[14]
+    gpu_text = pal[15]
+    warn = pal[3]
+    urgent = pal[1]
+    surface = gh.oklch_to_hex(0.215, gh.clamp(dna["bg_c"] * 1.6, 0.014, 0.028), dna["bg_h"])
+    bar_top = gh.oklch_to_hex(0.205, gh.clamp(dna["bg_c"] * 1.55, 0.014, 0.028), dna["bg_h"])
+    bar_bot = gh.oklch_to_hex(0.155, gh.clamp(dna["bg_c"] * 1.45, 0.012, 0.024), dna["bg_h"])
+    card_alt = gh.oklch_to_hex(0.265, gh.clamp(dna["bg_c"] * 1.7, 0.014, 0.030), dna["bg_h"])
+    accent_2 = gh.oklch_to_hex(0.795, gh.clamp(dna["hero_c"] * 0.85, 0.11, 0.16), dna["sec_h"])
+    ok_col = pal[2]
+    urgent_bg_hex = gh.oklch_to_hex(0.220, 0.065, 25.0)
+
+    waybar_css = (
+        "/* Auto-generated from active wallpaper by sway-theme-sync */\n"
+        f"@define-color bar_bg {hex_rgba(bg, 0.70)};\n"
+        f"@define-color bar_bg_top {hex_rgba(bar_top, 0.66)};\n"
+        f"@define-color bar_bg_bottom {hex_rgba(bar_bot, 0.74)};\n"
+        f"@define-color bar_border {hex_rgba(accent, 0.20)};\n"
+        f"@define-color bar_highlight {hex_rgba(fg, 0.16)};\n"
+        f"@define-color pill_bg {hex_rgba(surface, 0.78)};\n"
+        f"@define-color chip_bg {hex_rgba(fg, 0.07)};\n"
+        f"@define-color pill_dot {hex_rgba(fg, 0.22)};\n"
+        f"@define-color pill_border {hex_rgba(accent, 0.16)};\n"
+        f"@define-color accent {accent};\n"
+        f"@define-color accent_2 {accent_2};\n"
+        f"@define-color accent_text {bg};\n"
+        f"@define-color accent_soft {accent_soft};\n"
+        f"@define-color accent_hover {hex_rgba(sel_bg, 0.62)};\n"
+        f"@define-color fg {fg};\n"
+        f"@define-color fg_muted {fg_muted};\n"
+        f"@define-color fg_dim {fg_dim};\n"
+        f"@define-color gpu_bg {hex_rgba(sel_bg, 0.45)};\n"
+        f"@define-color gpu_border {hex_rgba(accent, 0.24)};\n"
+        f"@define-color gpu_text {gpu_text};\n"
+        f"@define-color ok {ok_col};\n"
+        f"@define-color warn {warn};\n"
+        f"@define-color urgent {urgent};\n"
+        f"@define-color urgent_bg {hex_rgba(urgent_bg_hex, 0.32)};\n"
+    )
+    gh.atomic_write(WAYBAR_COLORS, waybar_css)
+
+    sway_conf = (
+        "# Auto-generated from active wallpaper by sway-theme-sync\n"
+        f"client.focused          {accent} {surface} {fg} {accent} {accent}\n"
+        f"client.focused_inactive {sel_bg} {bg} {fg_muted} {sel_bg} {sel_bg}\n"
+        f"client.unfocused        {card_alt} {bg} {fg_dim} {card_alt} {card_alt}\n"
+        f"client.urgent           {urgent} {urgent_bg_hex} {fg} {urgent} {urgent}\n"
+    )
+    gh.atomic_write(SWAY_COLORS, sway_conf)
+
+    swaync_css = (
+        "/* Auto-generated from active wallpaper by sway-theme-sync */\n"
+        f"@define-color nc_bg {hex_rgba(bg, 0.78)};\n"
+        f"@define-color nc_surface {hex_rgba(surface, 0.82)};\n"
+        f"@define-color nc_card {hex_rgba(surface, 0.85)};\n"
+        f"@define-color nc_card_alt {card_alt};\n"
+        f"@define-color nc_border {hex_rgba(accent, 0.24)};\n"
+        f"@define-color nc_border_subtle {card_alt};\n"
+        f"@define-color nc_accent {accent};\n"
+        f"@define-color nc_accent_soft {accent_soft};\n"
+        f"@define-color nc_hover {sel_bg};\n"
+        f"@define-color nc_fg {fg};\n"
+        f"@define-color nc_fg_muted {fg_muted};\n"
+        f"@define-color nc_fg_dim {fg_dim};\n"
+        f"@define-color nc_urgent {hex_rgba(urgent, 0.65)};\n"
+    )
+    gh.atomic_write(SWAYNC_COLORS, swaync_css)
+
+    swayosd_css = (
+        "/* Auto-generated from active wallpaper by sway-theme-sync */\n"
+        f"@define-color osd_bg {hex_rgba(bg, 0.72)};\n"
+        f"@define-color osd_border {hex_rgba(accent, 0.24)};\n"
+        f"@define-color osd_fg {fg};\n"
+        f"@define-color osd_track {hex_rgba(fg, 0.16)};\n"
+        f"@define-color osd_accent {accent};\n"
+    )
+    gh.atomic_write(SWAYOSD_COLORS, swayosd_css)
+
+    update_fuzzel(gh, bg, fg, fg_muted, fg_dim, accent, sel_bg, sel_fg)
+    update_swaylock(gh, bg, surface, card_alt, sel_bg, fg, gpu_text, accent, urgent, urgent_bg_hex)
+
+    # Harmonize dfiles (DankFiles) via ~/.cache/dms/dms-colors.json
+    import json
+    surf_lowest = gh.oklch_to_hex(0.145, gh.clamp(dna["bg_c"] * 1.4, 0.010, 0.022), dna["bg_h"])
+    surf_low = gh.oklch_to_hex(0.195, gh.clamp(dna["bg_c"] * 1.5, 0.012, 0.025), dna["bg_h"])
+    surf_high = gh.oklch_to_hex(0.245, gh.clamp(dna["bg_c"] * 1.6, 0.014, 0.028), dna["bg_h"])
+    surf_highest = gh.oklch_to_hex(0.285, gh.clamp(dna["bg_c"] * 1.7, 0.014, 0.030), dna["bg_h"])
+    surf_bright = gh.oklch_to_hex(0.320, gh.clamp(dna["bg_c"] * 1.6, 0.014, 0.028), dna["bg_h"])
+    on_accent = gh.oklch_to_hex(0.160, 0.020, dna["hero_h"])
+    dms_colors = {
+        "dank16": {
+            f"color{i}": {"dark": pal[i], "light": pal[i], "default": pal[i]}
+            for i in range(16)
+        },
+        "mode": "dark",
+        "colors": {
+            "dark": {
+                "background": bg,
+                "on_background": fg,
+                "surface": bg,
+                "on_surface": fg,
+                "surface_dim": surf_lowest,
+                "surface_bright": surf_bright,
+                "surface_variant": card_alt,
+                "on_surface_variant": fg_muted,
+                "surface_tint": accent,
+                "surface_container_lowest": surf_lowest,
+                "surface_container_low": surf_low,
+                "surface_container": surface,
+                "surface_container_high": surf_high,
+                "surface_container_highest": surf_highest,
+                "primary": accent,
+                "on_primary": on_accent,
+                "primary_container": sel_bg,
+                "on_primary_container": sel_fg,
+                "secondary": accent_2,
+                "on_secondary": on_accent,
+                "secondary_container": sel_bg,
+                "on_secondary_container": sel_fg,
+                "tertiary": warn,
+                "on_tertiary": on_accent,
+                "tertiary_container": card_alt,
+                "on_tertiary_container": fg,
+                "outline": fg_dim,
+                "outline_variant": card_alt,
+                "inverse_surface": fg,
+                "inverse_on_surface": bg,
+                "error": urgent,
+                "on_error": on_accent,
+                "error_container": urgent_bg_hex,
+                "on_error_container": fg,
+                "scrim": "#000000",
+                "shadow": "#000000",
+                "source_color": accent,
+            }
+        },
+    }
+    gh.atomic_write(DMS_COLORS_CACHE, json.dumps(dms_colors, indent=2) + "\n")
+
+    # Harmonize GTK3 & GTK4 (Nautilus, Pavucontrol, file pickers)
+    gtk_css = (
+        "/* Auto-generated from active wallpaper by sway-theme-sync */\n"
+        f"@define-color accent_color {accent};\n"
+        f"@define-color accent_fg_color {on_accent};\n"
+        f"@define-color accent_bg_color {accent};\n"
+        f"@define-color destructive_bg_color {urgent};\n"
+        f"@define-color destructive_fg_color {on_accent};\n"
+        f"@define-color error_bg_color {urgent};\n"
+        f"@define-color error_fg_color {on_accent};\n\n"
+        f"@define-color window_bg_color {bg};\n"
+        f"@define-color window_fg_color {fg};\n"
+        f"@define-color view_bg_color {surf_low};\n"
+        f"@define-color view_fg_color {fg};\n"
+        f"@define-color headerbar_bg_color {bg};\n"
+        f"@define-color headerbar_fg_color {fg};\n"
+        f"@define-color sidebar_bg_color {surface};\n"
+        f"@define-color sidebar_fg_color {fg};\n"
+        f"@define-color secondary_sidebar_bg_color {surf_low};\n"
+        f"@define-color secondary_sidebar_fg_color {fg};\n"
+        f"@define-color card_bg_color {surface};\n"
+        f"@define-color card_fg_color {fg};\n"
+        f"@define-color overview_bg_color {surface};\n"
+        f"@define-color overview_fg_color {fg};\n"
+        f"@define-color popover_bg_color {surface};\n"
+        f"@define-color popover_fg_color {fg};\n"
+        f"@define-color dialog_bg_color {surf_low};\n"
+        f"@define-color dialog_fg_color {fg};\n\n"
+        "@define-color headerbar_backdrop_color @window_bg_color;\n"
+        "@define-color sidebar_backdrop_color @sidebar_bg_color;\n"
+        "@define-color theme_unfocused_fg_color @window_fg_color;\n"
+        "@define-color theme_unfocused_text_color @view_fg_color;\n"
+        "@define-color theme_unfocused_bg_color @window_bg_color;\n"
+        "@define-color theme_unfocused_base_color @window_bg_color;\n"
+        f"@define-color theme_unfocused_selected_bg_color {sel_bg};\n"
+        f"@define-color theme_unfocused_selected_fg_color {sel_fg};\n\n"
+        ".navigation-sidebar row:selected,\n"
+        ".navigation-sidebar child:selected,\n"
+        ".navigation-sidebar flowboxchild:selected {\n"
+        f"  background-color: {sel_bg};\n"
+        f"  color: {sel_fg};\n"
+        "}\n"
+    )
+    gh.atomic_write(GTK3_CSS, gtk_css)
+    gh.atomic_write(GTK4_CSS, gtk_css)
+
+    # Harmonize Qt6ct palette
+    qt_active = ", ".join([
+        fg, surface, surf_high, surf_bright, surf_low, card_alt,
+        fg, fg, fg, surf_low, bg, surf_lowest,
+        sel_bg, sel_fg, accent, accent_2,
+        surface, bg, surface, fg_muted, accent,
+    ])
+    qt_disabled = ", ".join([
+        fg_dim, surface, surf_high, surf_bright, surf_low, card_alt,
+        fg_dim, fg_dim, fg_dim, surf_low, bg, surf_lowest,
+        card_alt, fg_dim, fg_dim, fg_dim,
+        surface, bg, surface, fg_dim, fg_dim,
+    ])
+    qt_inactive = ", ".join([
+        fg_muted, surface, surf_high, surf_bright, surf_low, card_alt,
+        fg_muted, fg_muted, fg_muted, surf_low, bg, surf_lowest,
+        card_alt, fg_muted, accent_2, fg_dim,
+        surface, bg, surface, fg_muted, accent_2,
+    ])
+    qt6_conf = (
+        "[ColorScheme]\n"
+        f"active_colors={qt_active}\n"
+        f"disabled_colors={qt_disabled}\n"
+        f"inactive_colors={qt_inactive}\n"
+    )
+    gh.atomic_write(QT6_COLORS, qt6_conf)
+
+    # Keep Ghostty, Starship, FZF, Delta, Neovim, btop, lazygit, and yazi harmonized
+    if wp:
+        gh.write_theme(theme)
+        gh.write_ecosystem_themes(theme)
+        gh.reload_ghostty()
+        gh.reload_neovim()
+
+    # Live-reload Waybar CSS and SwayNC CSS
+    try:
+        pids = subprocess.check_output(["pgrep", "-x", "waybar"], text=True).split()
+        for pid in pids:
+            os.kill(int(pid), signal.SIGUSR2)
+    except Exception:
+        pass
+    subprocess.run(["swaync-client", "-rs"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+
+    # Live-apply Sway border colors if IPC socket is active
+    sock = find_swaysock()
+    if sock:
+        env = os.environ.copy()
+        env["SWAYSOCK"] = sock
+        cmds = (
+            f"client.focused {accent} {surface} {fg} {accent} {accent}; "
+            f"client.focused_inactive {sel_bg} {bg} {fg_muted} {sel_bg} {sel_bg}; "
+            f"client.unfocused {card_alt} {bg} {fg_dim} {card_alt} {card_alt}; "
+            f"client.urgent {urgent} {urgent_bg_hex} {fg} {urgent} {urgent}"
+        )
+        subprocess.run(["swaymsg", cmds], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

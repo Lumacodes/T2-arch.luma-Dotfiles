@@ -8,22 +8,46 @@
 # User binaries
 [[ ":$PATH:" != *":$HOME/.local/bin:"* ]] && export PATH="$HOME/.local/bin:$PATH"
 
+# ── Environment & pager ───────────────────────────────────────────────────────
+export EDITOR='nvim'
+export VISUAL='nvim'
+export PAGER='less'
+export LESS='-RFX'
+export BAT_THEME='ansi'
+if command -v bat >/dev/null 2>&1; then
+    export MANPAGER="sh -c 'col -bx | bat -l man -p'"
+    export MANROFFOPT='-c'
+else
+    export MANROFFOPT='-c'
+    export LESS_TERMCAP_mb=$'\e[1;32m'
+    export LESS_TERMCAP_md=$'\e[1;36m'
+    export LESS_TERMCAP_me=$'\e[0m'
+    export LESS_TERMCAP_so=$'\e[01;48;5;236;37m'
+    export LESS_TERMCAP_se=$'\e[0m'
+    export LESS_TERMCAP_us=$'\e[4;32m'
+    export LESS_TERMCAP_ue=$'\e[0m'
+fi
+
 # ── History & navigation ──────────────────────────────────────────────────────
-HISTSIZE=25000
-HISTFILESIZE=50000
+HISTSIZE=50000
+HISTFILESIZE=100000
+HISTTIMEFORMAT='%F %T  '
 HISTCONTROL=ignoreboth:erasedups
 shopt -s histappend checkwinsize autocd cdspell dirspell globstar 2>/dev/null
 
 # ── Readline ergonomics (zsh / macOS feel in bash) ────────────────────────────
 bind 'set completion-ignore-case on'
+bind 'set completion-map-case on'
+bind 'set mark-symlinked-directories on'
 bind 'set show-all-if-ambiguous on'
 bind 'set colored-stats on'
 bind 'set visible-stats on'
 bind 'set colored-completion-prefix on'
+bind 'set bell-style none'
 bind '"\e[A": history-search-backward'
 bind '"\e[B": history-search-forward'
 
-# ── Aliases (auto-colored with Ghostty's dankcolors Matugen palette) ──────────
+# ── Aliases (auto-colored with Ghostty's dankcolors OKLCH palette) ────────────
 alias ls='ls --color=auto --group-directories-first'
 alias ll='ls -alFh --color=auto --group-directories-first'
 alias la='ls -AF --color=auto --group-directories-first'
@@ -33,23 +57,16 @@ alias diff='diff --color=auto'
 alias ip='ip --color=auto'
 alias ..='cd ..'
 alias ...='cd ../..'
+alias ....='cd ../../..'
 alias ff='fastfetch'
 alias cls='clear'
 alias reload='exec bash'
 alias dgpu='DRI_PRIME=1'
 alias gs='git status -sb'
 alias gd='git diff'
-alias gl='git log --oneline --graph --decorate -n 15'
-
-# ── Colored man pages ─────────────────────────────────────────────────────────
-export MANROFFOPT='-c'
-export LESS_TERMCAP_mb=$'\e[1;32m'
-export LESS_TERMCAP_md=$'\e[1;36m'
-export LESS_TERMCAP_me=$'\e[0m'
-export LESS_TERMCAP_so=$'\e[01;48;5;236;37m'
-export LESS_TERMCAP_se=$'\e[0m'
-export LESS_TERMCAP_us=$'\e[4;32m'
-export LESS_TERMCAP_ue=$'\e[0m'
+alias gds='git diff --staged'
+alias gl='git log --oneline --graph --decorate -n 20'
+alias v='nvim'
 
 # ── Command duration timer (Bash 5+ EPOCHREALTIME via PS0, zero overhead) ─────
 __cmd_start=''
@@ -210,29 +227,60 @@ PROMPT_COMMAND=__build_prompt
 
 # ── Luma modern CLI + OKLCH wallpaper sync ────────────────────────────────────
 [ -f "$HOME/.cache/dms/fzf-theme.sh" ] && source "$HOME/.cache/dms/fzf-theme.sh"
+if command -v fd >/dev/null 2>&1; then
+    export FZF_DEFAULT_COMMAND='fd --type f --hidden --follow --exclude .git'
+    export FZF_CTRL_T_COMMAND="$FZF_DEFAULT_COMMAND"
+    export FZF_ALT_C_COMMAND='fd --type d --hidden --follow --exclude .git'
+fi
 if command -v fzf >/dev/null 2>&1; then
+    if command -v bat >/dev/null 2>&1; then
+        export FZF_CTRL_T_OPTS="--preview 'bat --style=numbers --color=always --line-range :300 {} 2>/dev/null' --bind 'ctrl-/:change-preview-window(down|hidden|)'"
+    fi
+    if command -v eza >/dev/null 2>&1; then
+        export FZF_ALT_C_OPTS="--preview 'eza --tree --color=always --icons=auto --level=2 {} 2>/dev/null'"
+    fi
+    export FZF_CTRL_R_OPTS="--sort --exact"
     eval "$(fzf --bash 2>/dev/null)" || true
 fi
 if command -v zoxide >/dev/null 2>&1; then
     eval "$(zoxide init bash)"
 fi
 if command -v eza >/dev/null 2>&1; then
-    alias ls="eza --icons --group-directories-first"
-    alias ll="eza -la --icons --group-directories-first --git"
-    alias tree="eza --tree --icons --level=2"
+    alias ls='eza --icons=auto --group-directories-first'
+    alias ll='eza -la --icons=auto --group-directories-first --git --time-style=relative'
+    alias la='eza -a --icons=auto --group-directories-first'
+    alias l='eza -l --icons=auto --group-directories-first --git'
+    alias tree='eza --tree --icons=auto --level=2'
+    alias lt='eza --tree --icons=auto --level=3 --git-ignore'
 fi
 if command -v bat >/dev/null 2>&1; then
-    alias cat="bat --style=plain --paging=never"
+    alias cat='bat --style=plain --paging=never'
+    alias less='bat --paging=always'
 fi
 if command -v lazygit >/dev/null 2>&1; then
-    alias lg="lazygit"
+    alias lg='lazygit'
 fi
 if command -v yazi >/dev/null 2>&1; then
-    alias fm="yazi"
+    alias fm='yazi'
+    y() {
+        local tmp cwd
+        tmp="$(mktemp -t "yazi-cwd.XXXXXX")"
+        yazi "$@" --cwd-file="$tmp"
+        if IFS= read -r -d '' cwd < "$tmp" && [[ -n "$cwd" && "$cwd" != "$PWD" ]]; then
+            builtin cd -- "$cwd" || true
+        fi
+        rm -f -- "$tmp"
+    }
 fi
 if command -v btop >/dev/null 2>&1; then
-    alias top="btop"
+    alias top='btop'
 fi
+
+mkcd() {
+    mkdir -p -- "$1" && builtin cd -- "$1"
+}
+
 if command -v starship >/dev/null 2>&1; then
+    PROMPT_COMMAND='__sync_t2_gpu_env'
     eval "$(starship init bash)"
 fi

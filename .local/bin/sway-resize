@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Directional Sway window resize so Arrow keys always move the active divider
+# in the pressed arrow direction (including right-hand and bottom-most windows).
+set -euo pipefail
+
+dir="${1:-}"
+step="${2:-40px}"
+
+case "$dir" in
+    left|right) axis="splith"; dim="width" ;;
+    up|down)    axis="splitv"; dim="height" ;;
+    *)
+        echo "Usage: $0 {left|right|up|down} [step]" >&2
+        exit 1
+        ;;
+esac
+
+pos=$(swaymsg -t get_tree | jq -r --arg axis "$axis" '
+def fpath:
+  if .focused == true then [.]
+  else
+    (((.nodes // []) + (.floating_nodes // []))[] | fpath) as $p
+    | if $p then [.] + $p else empty end
+  end;
+(first(fpath) // []) as $p
+| if ($p | length) == 0 then "none"
+  elif any($p[]; .type == "floating_con") then "floating"
+  else
+    ($p | reverse) as $r
+    | ([range(0; ($r | length) - 1)
+        | {child: $r[.], parent: $r[. + 1]}
+        | select(.parent.type != "root" and .parent.type != "output" and .parent.layout == $axis and (.parent.nodes | length) > 1)
+       ] | first) as $m
+    | if $m == null then "single"
+      elif $m.child.id == $m.parent.nodes[-1].id then "last"
+      else "other"
+      end
+  end
+')
+
+case "$dir:$pos" in
+    *:none|*:single)      exit 0 ;;
+    left:last|up:last)    op="grow" ;;
+    right:last|down:last) op="shrink" ;;
+    left:*|up:*)          op="shrink" ;;
+    right:*|down:*)       op="grow" ;;
+esac
+
+exec swaymsg "resize $op $dim $step" >/dev/null

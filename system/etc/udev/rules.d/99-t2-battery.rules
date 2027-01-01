@@ -1,0 +1,1 @@
+ACTION=="change", SUBSYSTEM=="power_supply", KERNEL=="AC", RUN+="/usr/local/bin/t2-power-tune auto"

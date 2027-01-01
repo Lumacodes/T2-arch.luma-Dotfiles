@@ -1,12 +1,14 @@
-/* SwayNC — Obsidian Sage Control Center (zero blur, buttery 60fps on iGPU) */
+/* SwayNC — Wallpaper-Adaptive Control Center (zero blur, buttery 60fps on iGPU) */
+@import "sway-colors.css";
+
 * {
   font-family: "Inter", "BlexMono Nerd Font", sans-serif;
-  color: #e9f3ea;
+  color: @nc_fg;
 }
 
 .control-center {
-  background: rgba(11, 15, 12, 0.94);
-  border: 1px solid rgba(174, 206, 184, 0.24);
+  background: @nc_bg;
+  border: 1px solid @nc_border;
   border-radius: 16px;
   padding: 12px;
 }
@@ -17,91 +19,91 @@
 }
 
 .notification-row .notification-background .notification {
-  background: rgba(16, 22, 18, 0.95);
-  border: 1px solid rgba(174, 206, 184, 0.22);
+  background: @nc_surface;
+  border: 1px solid @nc_border;
   border-radius: 12px;
   padding: 10px 12px;
   margin: 0;
 }
 
 .notification-row .notification-background .notification.critical {
-  border-color: rgba(250, 116, 111, 0.65);
+  border-color: @nc_urgent;
 }
 
 .summary {
   font-weight: 600;
   font-size: 13px;
-  color: #e9f3ea;
+  color: @nc_fg;
 }
 
 .body {
   font-size: 12px;
-  color: #b3c3b7;
+  color: @nc_fg_muted;
 }
 
 .time {
   font-family: "BlexMono Nerd Font", monospace;
   font-size: 11px;
-  color: #6e7870;
+  color: @nc_fg_dim;
 }
 
 .close-button {
-  background: #1b251f;
-  color: #b3c3b7;
+  background: @nc_card_alt;
+  color: @nc_fg_muted;
   border-radius: 999px;
   min-width: 20px;
   min-height: 20px;
 }
 
 .close-button:hover {
-  background: #3c5947;
-  color: #e9f3ea;
+  background: @nc_hover;
+  color: @nc_fg;
 }
 
 .widget-title > label {
   font-weight: 600;
   font-size: 14px;
-  color: #aeceb8;
+  color: @nc_accent;
 }
 
 .widget-title > button {
-  background: #1b251f;
-  border: 1px solid #2d3830;
+  background: @nc_card_alt;
+  border: 1px solid @nc_border_subtle;
   border-radius: 8px;
   padding: 4px 12px;
   font-size: 12px;
-  color: #b3c3b7;
+  color: @nc_fg_muted;
 }
 
 .widget-title > button:hover {
-  background: #3c5947;
-  color: #e9f3ea;
+  background: @nc_hover;
+  color: @nc_fg;
 }
 
 .widget-dnd {
   margin: 8px 0 4px 0;
   padding: 6px 10px;
-  background: #101612;
-  border: 1px solid #1f2922;
+  background: @nc_card;
+  border: 1px solid @nc_border_subtle;
   border-radius: 10px;
   font-size: 12.5px;
-  color: #b3c3b7;
+  color: @nc_fg_muted;
 }
 
 .widget-dnd > switch {
-  background: #1b251f;
-  border: 1px solid #2d3830;
+  background: @nc_card_alt;
+  border: 1px solid @nc_border_subtle;
   border-radius: 999px;
 }
 
 .widget-dnd > switch:checked {
-  background: #3c5947;
-  border-color: #aeceb8;
+  background: @nc_hover;
+  border-color: @nc_accent;
 }
 
 .widget-mpris {
-  background: #101612;
-  border: 1px solid #1f2922;
+  background: @nc_card;
+  border: 1px solid @nc_border_subtle;
   border-radius: 12px;
   padding: 8px;
   margin: 6px 0;
@@ -110,18 +112,18 @@
 .widget-mpris-title {
   font-weight: 600;
   font-size: 13px;
-  color: #e9f3ea;
+  color: @nc_fg;
 }
 
 .widget-mpris-subtitle {
   font-size: 11.5px;
-  color: #9fc3aa;
+  color: @nc_accent_soft;
 }
 
 .widget-volume,
 .widget-backlight {
-  background: #101612;
-  border: 1px solid #1f2922;
+  background: @nc_card;
+  border: 1px solid @nc_border_subtle;
   border-radius: 10px;
   padding: 6px 10px;
   margin: 4px 0;
@@ -129,13 +131,13 @@
 
 .widget-volume scale trough,
 .widget-backlight scale trough {
-  background: #1b251f;
+  background: @nc_card_alt;
   border-radius: 999px;
   min-height: 6px;
 }
 
 .widget-volume scale highlight,
 .widget-backlight scale highlight {
-  background: #aeceb8;
+  background: @nc_accent;
   border-radius: 999px;
 }
