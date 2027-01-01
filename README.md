@@ -4,6 +4,18 @@ Dotfiles, rice, custom DMS widgets, Firefox theme, and T2 MacBook Pro hardware t
 
 ---
 
+## Screenshots
+
+| Desktop & DMS Bar | Niri Overview |
+| :---: | :---: |
+| ![Desktop & DMS Bar](assets/desktop-clean.png) | ![Niri Overview](assets/niri-overview.png) |
+
+| Ghostty + Fastfetch + Starship | Firefox (Obsidian Sage Rice) |
+| :---: | :---: |
+| ![Ghostty Terminal](assets/ghostty-terminal.png) | ![Firefox Rice](assets/firefox-rice.png) |
+
+---
+
 ## Stack Overview
 
 | Component | Details |
