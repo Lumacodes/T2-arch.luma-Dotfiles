@@ -1,6 +1,6 @@
 /* Auto-generated from active wallpaper by sway-theme-sync */
-@define-color osd_bg rgba(16, 16, 23, 0.72);
-@define-color osd_border rgba(144, 188, 255, 0.24);
-@define-color osd_fg #dde3ec;
-@define-color osd_track rgba(221, 227, 236, 0.16);
-@define-color osd_accent #90bcff;
+@define-color osd_bg rgba(18, 16, 23, 0.72);
+@define-color osd_border rgba(180, 176, 255, 0.24);
+@define-color osd_fg #e2e2ec;
+@define-color osd_track rgba(226, 226, 236, 0.16);
+@define-color osd_accent #b4b0ff;

@@ -15,4 +15,5 @@ if [[ -x /usr/local/bin/t2-power-tune ]]; then
     sudo -n /usr/local/bin/t2-power-tune auto 2>/dev/null || true
 fi
 
+pkill -RTMIN+9 waybar 2>/dev/null || true
 notify-send "Power Profile" "Switched to $next" 2>/dev/null || true

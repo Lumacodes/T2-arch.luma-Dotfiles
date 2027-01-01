@@ -94,6 +94,9 @@ bindsym --locked XF86PowerOff exec ~/.local/bin/sway-powermenu
 bindsym $mod+Tab exec ~/.local/bin/sway-window-switcher
 bindsym Mod1+Tab exec ~/.local/bin/sway-window-switcher
 bindsym $mod+grave focus next
+bindsym $mod+Ctrl+grave exec ~/.local/bin/sway-scratchpad
+bindsym $mod+Ctrl+minus move scratchpad
+bindsym $mod+Mod1+minus scratchpad show
 
 # ── macOS Screenshots (⌘⇧3 Full / ⌘⇧4 Region / ⌘⇧5 Focused Window) ────────────
 bindsym $mod+Shift+3 exec ~/.local/bin/sway-shot full
@@ -224,10 +227,11 @@ bindsym --locked Ctrl+XF86MonBrightnessUp exec swayosd-client --device :white:kb
 bindsym --locked Ctrl+XF86MonBrightnessDown exec swayosd-client --device :white:kbd_backlight --brightness -10
 
 # Floating Rules
-for_window [app_id="pavucontrol"] floating enable
-for_window [app_id="nm-connection-editor"] floating enable
-for_window [app_id="blueman-manager"] floating enable
-for_window [app_id="dev.duxlabs.files" title="Properties|Confirm|Delete|File Conflict|Preferences|Settings"] floating enable
+for_window [app_id="com.luma.scratchpad"] floating enable, resize set 78 ppt 72 ppt, move position center
+for_window [app_id="pavucontrol"] floating enable, resize set 720 520, move position center
+for_window [app_id="nm-connection-editor"] floating enable, resize set 640 480, move position center
+for_window [app_id="blueman-manager"] floating enable, resize set 640 480, move position center
+for_window [app_id="dev.duxlabs.files" title="Properties|Confirm|Delete|File Conflict|Preferences|Settings"] floating enable, move position center
 for_window [title="Picture-in-Picture"] floating enable, sticky enable
 for_window [window_role="pop-up|bubble|dialog|task_dialog"] floating enable
 for_window [window_type="dialog"] floating enable

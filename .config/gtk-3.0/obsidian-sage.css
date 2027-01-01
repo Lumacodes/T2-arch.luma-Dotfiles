@@ -1,30 +1,30 @@
 /* Auto-generated from active wallpaper by sway-theme-sync */
-@define-color accent_color #90bcff;
-@define-color accent_fg_color #080d16;
-@define-color accent_bg_color #90bcff;
+@define-color accent_color #b4b0ff;
+@define-color accent_fg_color #0c0c16;
+@define-color accent_bg_color #b4b0ff;
 @define-color destructive_bg_color #f07683;
-@define-color destructive_fg_color #080d16;
+@define-color destructive_fg_color #0c0c16;
 @define-color error_bg_color #f07683;
-@define-color error_fg_color #080d16;
+@define-color error_fg_color #0c0c16;
 
-@define-color window_bg_color #101017;
-@define-color window_fg_color #dde3ec;
-@define-color view_bg_color #14141a;
-@define-color view_fg_color #dde3ec;
-@define-color headerbar_bg_color #101017;
-@define-color headerbar_fg_color #dde3ec;
-@define-color sidebar_bg_color #191920;
-@define-color sidebar_fg_color #dde3ec;
-@define-color secondary_sidebar_bg_color #14141a;
-@define-color secondary_sidebar_fg_color #dde3ec;
-@define-color card_bg_color #191920;
-@define-color card_fg_color #dde3ec;
-@define-color overview_bg_color #191920;
-@define-color overview_fg_color #dde3ec;
-@define-color popover_bg_color #191920;
-@define-color popover_fg_color #dde3ec;
-@define-color dialog_bg_color #14141a;
-@define-color dialog_fg_color #dde3ec;
+@define-color window_bg_color #121017;
+@define-color window_fg_color #e2e2ec;
+@define-color view_bg_color #15141b;
+@define-color view_fg_color #e2e2ec;
+@define-color headerbar_bg_color #121017;
+@define-color headerbar_fg_color #e2e2ec;
+@define-color sidebar_bg_color #1a1820;
+@define-color sidebar_fg_color #e2e2ec;
+@define-color secondary_sidebar_bg_color #15141b;
+@define-color secondary_sidebar_fg_color #e2e2ec;
+@define-color card_bg_color #1a1820;
+@define-color card_fg_color #e2e2ec;
+@define-color overview_bg_color #1a1820;
+@define-color overview_fg_color #e2e2ec;
+@define-color popover_bg_color #1a1820;
+@define-color popover_fg_color #e2e2ec;
+@define-color dialog_bg_color #15141b;
+@define-color dialog_fg_color #e2e2ec;
 
 @define-color headerbar_backdrop_color @window_bg_color;
 @define-color sidebar_backdrop_color @sidebar_bg_color;
@@ -32,12 +32,12 @@
 @define-color theme_unfocused_text_color @view_fg_color;
 @define-color theme_unfocused_bg_color @window_bg_color;
 @define-color theme_unfocused_base_color @window_bg_color;
-@define-color theme_unfocused_selected_bg_color #26354b;
-@define-color theme_unfocused_selected_fg_color #eef2f9;
+@define-color theme_unfocused_selected_bg_color #32314a;
+@define-color theme_unfocused_selected_fg_color #f1f1f8;
 
 .navigation-sidebar row:selected,
 .navigation-sidebar child:selected,
 .navigation-sidebar flowboxchild:selected {
-  background-color: #26354b;
-  color: #eef2f9;
+  background-color: #32314a;
+  color: #f1f1f8;
 }

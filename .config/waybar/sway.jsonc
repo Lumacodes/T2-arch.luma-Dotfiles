@@ -65,6 +65,7 @@
         "orientation": "horizontal",
         "modules": [
             "tray",
+            "idle_inhibitor",
             "custom/clipboard",
             "custom/notifications",
             "custom/power"
@@ -95,14 +96,18 @@
     },
 
     "sway/window": {
-        "max-length": 18,
+        "max-length": 24,
         "icon": true,
         "icon-size": 14,
         "rewrite": {
             "(.*) — Mozilla Firefox": "Firefox",
             "(.*) - Mozilla Firefox": "Firefox",
+            "(.*) — Zen Browser": "Zen",
+            "(.*) - Chromium": "Chromium",
             "(.*) - Nvim": "Neovim",
             "(.*) — Nautilus": "Files",
+            "(.*) — DankFiles": "Files",
+            "dev.duxlabs.files": "Files",
             "(.*) — Visual Studio Code": "VS Code",
             "ghostty": "Ghostty",
             "^$": ""
@@ -117,7 +122,7 @@
             "firefox": "󰎈",
             "spotify": "󰓇"
         },
-        "max-length": 22,
+        "max-length": 24,
         "on-click": "playerctl play-pause",
         "on-scroll-up": "playerctl next",
         "on-scroll-down": "playerctl previous"
@@ -198,6 +203,16 @@
     "tray": {
         "icon-size": 14,
         "spacing": 8
+    },
+
+    "idle_inhibitor": {
+        "format": "{icon}",
+        "format-icons": {
+            "activated": "󰅶",
+            "deactivated": "󰛊"
+        },
+        "tooltip-format-activated": "Caffeine ON · Idle dim & lock paused",
+        "tooltip-format-deactivated": "Caffeine OFF · Normal power timers"
     },
 
     "custom/clipboard": {

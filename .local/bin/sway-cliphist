@@ -2,6 +2,6 @@
 # Clipboard history picker via cliphist + fuzzel (Cmd+Alt+V in Sway).
 set -euo pipefail
 
-chosen=$(cliphist list | fuzzel --dmenu --prompt="󰅌  " --lines=10 --width=54) || exit 0
+chosen=$(cliphist list | fuzzel --dmenu --with-nth=2 --match-nth=2 --accept-nth=0 --prompt="󰅌  " --lines=10 --width=56) || exit 0
 [[ -n "$chosen" ]] || exit 0
 printf '%s\n' "$chosen" | cliphist decode | wl-copy

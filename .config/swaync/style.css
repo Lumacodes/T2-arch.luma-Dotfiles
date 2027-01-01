@@ -120,12 +120,40 @@
   color: @nc_accent_soft;
 }
 
+.widget-mpris button {
+  background: transparent;
+  border-radius: 8px;
+  padding: 4px 8px;
+  color: @nc_fg_muted;
+  transition: background 140ms ease, color 140ms ease;
+}
+
+.widget-mpris button:hover {
+  background: @nc_hover;
+  color: @nc_fg;
+}
+
+.notification-action {
+  background: @nc_card_alt;
+  border: 1px solid @nc_border_subtle;
+  border-radius: 8px;
+  margin-top: 6px;
+  padding: 4px 10px;
+  font-size: 12px;
+  color: @nc_fg;
+}
+
+.notification-action:hover {
+  background: @nc_hover;
+  border-color: @nc_accent;
+}
+
 .widget-volume,
 .widget-backlight {
   background: @nc_card;
   border: 1px solid @nc_border_subtle;
   border-radius: 10px;
-  padding: 6px 10px;
+  padding: 7px 11px;
   margin: 4px 0;
 }
 
@@ -140,4 +168,20 @@
 .widget-backlight scale highlight {
   background: @nc_accent;
   border-radius: 999px;
+}
+
+.widget-volume scale slider,
+.widget-backlight scale slider {
+  background: @nc_fg;
+  border: 2px solid @nc_accent;
+  border-radius: 999px;
+  min-width: 14px;
+  min-height: 14px;
+  margin: -4px 0;
+  box-shadow: none;
+}
+
+.widget-volume scale slider:hover,
+.widget-backlight scale slider:hover {
+  background: @nc_accent;
 }

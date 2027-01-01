@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Toggle a dedicated floating Ghostty scratchpad terminal in Sway (Cmd+Ctrl+Grave).
+set -euo pipefail
+
+APP_ID="com.luma.scratchpad"
+
+exists=$(swaymsg -t get_tree | python3 -c '
+import json, sys
+def find(n):
+    if n.get("app_id") == "'"$APP_ID"'":
+        return True
+    return any(find(c) for c in n.get("nodes", []) + n.get("floating_nodes", []))
+print("1" if find(json.load(sys.stdin)) else "0")
+')
+
+if [[ "$exists" == "1" ]]; then
+    swaymsg "[app_id=\"$APP_ID\"] scratchpad show, resize set 78 ppt 72 ppt, move position center" >/dev/null
+else
+    exec ghostty --class="$APP_ID"
+fi

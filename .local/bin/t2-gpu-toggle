@@ -84,11 +84,13 @@ EOF
     systemctl --user set-environment \
         DRI_PRIME=pci-0000_03_00_0 \
         MESA_VK_DEVICE_SELECT='1002:7340!' \
-        VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/radeon_icd.json 2>/dev/null || true
+        VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/radeon_icd.json \
+        LIBVA_DRIVER_NAME=radeonsi 2>/dev/null || true
     dbus-update-activation-environment --systemd \
         DRI_PRIME=pci-0000_03_00_0 \
         MESA_VK_DEVICE_SELECT='1002:7340!' \
-        VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/radeon_icd.json 2>/dev/null || true
+        VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/radeon_icd.json \
+        LIBVA_DRIVER_NAME=radeonsi 2>/dev/null || true
     title="PERF / dGPU ON"
     msg="AMD DPM high · RAPL 45W/75W · performance profile"
 else
@@ -99,7 +101,10 @@ else
         command -v powerprofilesctl >/dev/null 2>&1 && powerprofilesctl set balanced 2>/dev/null || true
     fi
     rm -f "$ENV_FILE"
-    systemctl --user unset-environment DRI_PRIME MESA_VK_DEVICE_SELECT VK_ICD_FILENAMES 2>/dev/null || true
+    INTEL_ICD="/usr/share/vulkan/icd.d/intel_hasvk_icd.json:/usr/share/vulkan/icd.d/intel_icd.json"
+    systemctl --user unset-environment DRI_PRIME MESA_VK_DEVICE_SELECT 2>/dev/null || true
+    systemctl --user set-environment VK_ICD_FILENAMES="$INTEL_ICD" LIBVA_DRIVER_NAME=iHD 2>/dev/null || true
+    dbus-update-activation-environment --systemd VK_ICD_FILENAMES="$INTEL_ICD" LIBVA_DRIVER_NAME=iHD 2>/dev/null || true
     title="ECO / COOL MODE"
     msg="AMD DPM low · RAPL 35W/60W · Intel iGPU routing"
 fi

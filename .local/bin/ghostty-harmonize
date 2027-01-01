@@ -309,6 +309,7 @@ def write_theme(theme: dict, out_path: str = OUT_PATH) -> None:
         f"cursor-color = {theme['cursor-color']}",
         f"selection-background = {theme['selection-background']}",
         f"selection-foreground = {theme['selection-foreground']}",
+        f"split-divider-color = {theme['palette'][8]}",
         "",
     ]
     for i in range(16):

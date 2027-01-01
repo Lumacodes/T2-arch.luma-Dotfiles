@@ -24,6 +24,20 @@ window#waybar.empty #window {
     margin: 0;
 }
 
+tooltip {
+    background: @bar_bg;
+    border: 1px solid @bar_border;
+    border-radius: 12px;
+    padding: 6px 10px;
+}
+
+tooltip label {
+    color: @fg;
+    font-family: "Inter", "BlexMono Nerd Font", sans-serif;
+    font-size: 12px;
+    font-weight: 500;
+}
+
 /* Sculpted frosted glass micro-capsules with specular top rim */
 #spaces,
 #window,
@@ -65,19 +79,31 @@ window#waybar.empty #window {
     font-family: "BlexMono Nerd Font", monospace;
     font-size: 11px;
     font-weight: 600;
-    color: @fg_dim;
+    color: @fg_muted;
     background: @chip_bg;
+    border: 1px solid transparent;
     border-radius: 8px;
     min-width: 22px;
     padding: 0 7px;
     margin: 2px 2px;
-    transition: all 160ms ease;
+    transition: all 140ms ease;
+}
+
+#workspaces button.empty {
+    color: @fg_dim;
+    background: transparent;
+}
+
+#workspaces button.visible {
+    color: @fg_muted;
+    background: @chip_bg;
 }
 
 #workspaces button.active,
 #workspaces button.focused {
-    background: linear-gradient(135deg, @accent, @accent_soft);
-    color: @accent_text;
+    background: @ws_active_bg;
+    border: 1px solid @ws_active_border;
+    color: @ws_active_fg;
     font-weight: 700;
     min-width: 28px;
     padding: 0 11px;
@@ -193,6 +219,7 @@ window#waybar.empty #window {
 
 #pulseaudio {
     color: @fg_muted;
+    font-family: "Inter", "BlexMono Nerd Font", sans-serif;
     font-size: 12px;
 }
 
@@ -204,6 +231,7 @@ window#waybar.empty #window {
 
 #battery {
     color: @fg;
+    font-family: "Inter", "BlexMono Nerd Font", sans-serif;
     font-weight: 600;
     font-size: 12px;
 }
@@ -232,6 +260,7 @@ window#waybar.empty #window {
     border-right: 1px solid @pill_border;
 }
 
+#idle_inhibitor,
 #custom-clipboard,
 #custom-notifications,
 #custom-power {
@@ -241,6 +270,15 @@ window#waybar.empty #window {
     margin: 1px 1px;
     border-radius: 8px;
     transition: background 140ms ease, color 140ms ease;
+}
+
+#idle_inhibitor {
+    color: @fg_dim;
+}
+
+#idle_inhibitor.activated {
+    background: @gpu_bg;
+    color: @warn;
 }
 
 #custom-clipboard {
@@ -262,6 +300,7 @@ window#waybar.empty #window {
 #bluetooth:hover,
 #pulseaudio:hover,
 #battery:hover,
+#idle_inhibitor:hover,
 #custom-clipboard:hover,
 #custom-notifications:hover {
     background: @accent_hover;

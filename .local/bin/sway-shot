@@ -1,18 +1,48 @@
 #!/usr/bin/env bash
-# Unified Sway screenshot helper (full | region | window) — safe against slurp cancel.
+# Unified Sway screenshot helper (full | region | window):
+# - Uses OKLCH wallpaper-harmonized slurp colors from ~/.cache/dms/slurp-colors
+# - Copies PNG to clipboard AND saves to ~/Pictures/Screenshots/
+# - Sends interactive notification with Open / Show in Files actions
 set -euo pipefail
 
 mode="${1:-region}"
+SHOT_DIR="$HOME/Pictures/Screenshots"
+mkdir -p "$SHOT_DIR"
+OUT="$SHOT_DIR/Screenshot_$(date +%Y-%m-%d_%H-%M-%S).png"
+
+SLURP_ARGS=(-d -w 2 -F "BlexMono Nerd Font")
+if [[ -r "$HOME/.cache/dms/slurp-colors" ]]; then
+    # shellcheck disable=SC1091
+    source "$HOME/.cache/dms/slurp-colors"
+    [[ -n "${SLURP_BG:-}" ]]     && SLURP_ARGS+=(-b "$SLURP_BG")
+    [[ -n "${SLURP_BORDER:-}" ]] && SLURP_ARGS+=(-c "$SLURP_BORDER")
+    [[ -n "${SLURP_SEL:-}" ]]    && SLURP_ARGS+=(-s "$SLURP_SEL")
+    [[ -n "${SLURP_BOX:-}" ]]    && SLURP_ARGS+=(-B "$SLURP_BOX")
+fi
+
+notify_shot() {
+    local title="$1" file="$2"
+    (
+        act=$(notify-send -i "$file" -A open="Open" -A reveal="Show in Files" "$title" "$(basename "$file")" 2>/dev/null || true)
+        case "$act" in
+            open)   gio open "$file" >/dev/null 2>&1 || true ;;
+            reveal) dfiles select "$file" >/dev/null 2>&1 || true ;;
+        esac
+    ) >/dev/null 2>&1 &
+}
+
 case "$mode" in
     full)
-        grim - | wl-copy
-        notify-send "Screenshot" "Full screen copied to clipboard"
+        grim "$OUT"
+        wl-copy < "$OUT"
+        notify_shot "Screenshot · Full Screen" "$OUT"
         ;;
     region)
-        geom=$(slurp 2>/dev/null) || exit 0
+        geom=$(slurp "${SLURP_ARGS[@]}" 2>/dev/null) || exit 0
         [[ -n "$geom" ]] || exit 0
-        grim -g "$geom" - | wl-copy
-        notify-send "Screenshot" "Selection copied to clipboard"
+        grim -g "$geom" "$OUT"
+        wl-copy < "$OUT"
+        notify_shot "Screenshot · Selection" "$OUT"
         ;;
     window)
         geom=$(swaymsg -t get_tree | python3 - <<'PY'
@@ -32,8 +62,9 @@ if r and r.get("width", 0) > 0 and r.get("height", 0) > 0:
 PY
 )
         [[ -n "$geom" ]] || exit 0
-        grim -g "$geom" - | wl-copy
-        notify-send "Screenshot" "Focused window copied to clipboard"
+        grim -g "$geom" "$OUT"
+        wl-copy < "$OUT"
+        notify_shot "Screenshot · Window" "$OUT"
         ;;
     *)
         echo "Usage: $0 {full|region|window}" >&2
