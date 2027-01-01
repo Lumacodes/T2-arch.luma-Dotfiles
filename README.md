@@ -75,10 +75,12 @@ Dotfiles, rice, custom DMS widgets, Firefox theme, and T2 MacBook Pro hardware t
 │   ├── sway-idle-suspend     # Battery-only 15m auto-suspend (skips when on AC)
 │   ├── sway-powermenu        # Obsidian Sage fuzzel power menu
 │   ├── sway-shot             # macOS-style screenshots (full / region / window)
+│   ├── sway-wallpaper        # Fuzzel wallpaper picker for Sway
 │   ├── sway-window-switcher  # macOS Cmd+Tab / Opt+Tab window switcher via fuzzel
 │   ├── t2-gpu-status         # Reports active iGPU/dGPU state, max temp & SMC watts
 │   ├── t2-gpu-toggle         # Switches environment.d GPU preference (iGPU / dGPU)
-│   └── t2-pinch-overview     # libinput 4/5-finger pinch gesture -> Niri overview
+│   ├── t2-pinch-overview     # libinput 4/5-finger pinch gesture -> Niri overview
+│   └── xremap-auto           # Auto-selects xremap-niri or xremap-wlroots per session
 ├── firefox/
 │   ├── chrome/
 │   │   ├── userChrome.css    # Obsidian Sage vertical tabs, floating/clean URL bar & toolbar
@@ -90,6 +92,7 @@ Dotfiles, rice, custom DMS widgets, Firefox theme, and T2 MacBook Pro hardware t
 │   ├── optimize-arch.sh      # Arch/T2 system optimizations
 │   ├── setup-all-extras.sh   # Installs wl-clip-persist/yazi/btop & enables T2 Touch ID
 │   ├── setup-mbp16-extras.sh # Thunderbolt idle power + MBP16,1 community tweaks
+│   ├── setup-tiny-dfr.sh     # Touch Bar tweaks (no outlines + double-tap Fn flip)
 │   ├── setup-uinput.sh       # Grants input-group /dev/uinput access for xremap
 │   └── thermal-fix.sh        # Thermal/RAPL/fan tuning helper for MBP16,1
 ├── system/                   # Reference /etc and /usr/local/bin configs for T2 Arch

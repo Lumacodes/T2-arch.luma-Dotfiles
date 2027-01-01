@@ -1,11 +1,11 @@
 [Unit]
-Description=xremap — macOS-style shortcuts for niri
-After=graphical-session.target niri.service
+Description=xremap — macOS-style shortcuts (auto Niri / Sway backend)
+After=graphical-session.target
 PartOf=graphical-session.target
 
 [Service]
 Type=simple
-ExecStart=/usr/bin/xremap --watch=device /home/luma/.config/xremap/config.yml
+ExecStart=/home/luma/.local/bin/xremap-auto /home/luma/.config/xremap/config.yml
 Restart=on-failure
 RestartSec=2
 

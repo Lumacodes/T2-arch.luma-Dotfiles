@@ -13,8 +13,8 @@ output eDP-1 {
     scale_filter smart
     subpixel rgb
     adaptive_sync off
-    bg /home/luma/.local/bin/current-background fill #0b0f0c
 }
+include ~/.config/sway/wallpaper.conf
 output eDP-2 disable
 
 # macOS Keyboard & Trackpad feel
@@ -69,7 +69,7 @@ exec swaync
 exec sh -c 'command -v wl-clip-persist >/dev/null 2>&1 && exec wl-clip-persist --clipboard regular'
 exec wl-paste --type text --watch cliphist store
 exec wl-paste --type image --watch cliphist store
-exec_always sh -c 'command -v xremap >/dev/null 2>&1 && (pgrep -x xremap >/dev/null || exec xremap --watch=device ~/.config/xremap/config.yml)'
+exec_always sh -c 'systemctl --user is-active --quiet xremap.service || pgrep -f "xremap.*config\.yml" >/dev/null || exec /home/luma/.local/bin/xremap-auto /home/luma/.config/xremap/config.yml'
 
 # Cursor & GTK dark mode consistency (Nautilus, Pavucontrol, file pickers)
 seat seat0 xcursor_theme breeze_cursors 24
@@ -86,6 +86,7 @@ bindsym $mod+Space exec $menu
 bindsym Mod1+Space exec $menu
 bindsym $mod+Mod1+c exec swaync-client -t -sw
 bindsym $mod+Mod1+v exec /home/luma/.local/bin/sway-cliphist
+bindsym $mod+Mod1+w exec /home/luma/.local/bin/sway-wallpaper
 bindsym $mod+Ctrl+q exec swaylock -f
 bindsym $mod+Mod1+l exec swaylock -f
 bindsym $mod+Shift+c reload

@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Auto-selects the right xremap backend (Niri vs wlroots/Sway) using one shared config.
+set -euo pipefail
+
+CFG="${1:-$HOME/.config/xremap/config.yml}"
+if [[ -n "${NIRI_SOCKET:-}" ]] && [[ -x "$HOME/.local/bin/xremap-niri" ]]; then
+    exec "$HOME/.local/bin/xremap-niri" --watch=device "$CFG"
+elif [[ -n "${SWAYSOCK:-}" ]] && command -v xremap >/dev/null 2>&1; then
+    exec /usr/bin/xremap --watch=device "$CFG"
+else
+    # Fallback: probe live sockets if started from systemd --user before env import
+    uid=$(id -u)
+    niri_sock=$(ls "/run/user/$uid"/niri.*.sock 2>/dev/null | head -n1 || true)
+    sway_sock=$(ls "/run/user/$uid"/sway-ipc.*.sock 2>/dev/null | head -n1 || true)
+    if [[ -n "$niri_sock" ]] && [[ -x "$HOME/.local/bin/xremap-niri" ]]; then
+        export NIRI_SOCKET="$niri_sock"
+        exec "$HOME/.local/bin/xremap-niri" --watch=device "$CFG"
+    elif [[ -n "$sway_sock" ]] && command -v xremap >/dev/null 2>&1; then
+        export SWAYSOCK="$sway_sock"
+        exec /usr/bin/xremap --watch=device "$CFG"
+    fi
+fi
+
+echo "No Niri or Sway socket found for xremap" >&2
+exit 1
