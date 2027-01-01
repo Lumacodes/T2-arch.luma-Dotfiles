@@ -1,0 +1,47 @@
+[Plymouth Theme]
+Name=Obsidian Sage
+Description=Minimalist Obsidian Sage boot theme for T2 MacBook Pro Retina
+ModuleName=two-step
+
+[two-step]
+Font=Inter 12
+TitleFont=Inter Light 24
+MonospaceFont=BlexMono Nerd Font 11
+ImageDir=/usr/share/plymouth/themes/obsidian-sage
+DialogHorizontalAlignment=.5
+DialogVerticalAlignment=.50
+TitleHorizontalAlignment=.5
+TitleVerticalAlignment=.44
+HorizontalAlignment=.5
+VerticalAlignment=.60
+WatermarkHorizontalAlignment=.5
+WatermarkVerticalAlignment=.44
+Transition=none
+TransitionDuration=0.0
+BackgroundStartColor=0x0b0f0c
+BackgroundEndColor=0x0b0f0c
+ProgressBarBackgroundColor=0x1b251f
+ProgressBarForegroundColor=0xaeceb8
+MessageBelowAnimation=true
+
+[boot-up]
+UseEndAnimation=false
+UseFirmwareBackground=false
+
+[shutdown]
+UseEndAnimation=false
+UseFirmwareBackground=false
+
+[reboot]
+UseEndAnimation=false
+UseFirmwareBackground=false
+
+[updates]
+SuppressMessages=true
+ProgressBarShowPercentComplete=true
+UseProgressBar=true
+Title=Installing Updates...
+SubTitle=Do not turn off your computer
+
+[system-upgrade]
+SuppressMessages=true
