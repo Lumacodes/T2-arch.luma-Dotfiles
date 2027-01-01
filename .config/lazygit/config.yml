@@ -6,17 +6,17 @@ gui:
   showCommandLog: false
   showBottomLine: true
   theme:
-    activeBorderColor: ["#60d68b", "bold"]
-    inactiveBorderColor: ["#5a6e79"]
-    searchingActiveBorderColor: ["#d7a600", "bold"]
-    optionsTextColor: ["#00bacd"]
-    selectedLineBgColor: ["#0e3e22"]
-    cherryPickedCommitFgColor: ["#60d68b"]
-    cherryPickedCommitBgColor: ["#0e3e22"]
-    markedBaseCommitFgColor: ["#d7a600"]
-    markedBaseCommitBgColor: ["#111f26"]
-    unstagedChangesColor: ["#f67656"]
-    defaultFgColor: ["#dce6df"]
+    activeBorderColor: ["#90bcff", "bold"]
+    inactiveBorderColor: ["#696975"]
+    searchingActiveBorderColor: ["#d3a82d", "bold"]
+    optionsTextColor: ["#00bdb3"]
+    selectedLineBgColor: ["#26354b"]
+    cherryPickedCommitFgColor: ["#90bcff"]
+    cherryPickedCommitBgColor: ["#26354b"]
+    markedBaseCommitFgColor: ["#d3a82d"]
+    markedBaseCommitBgColor: ["#1c1c23"]
+    unstagedChangesColor: ["#f07683"]
+    defaultFgColor: ["#dde3ec"]
 git:
   pagers:
     - colorArg: always

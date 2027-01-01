@@ -1,14 +1,14 @@
 /* Auto-generated from active wallpaper by sway-theme-sync */
-@define-color nc_bg rgba(6, 19, 26, 0.78);
-@define-color nc_surface rgba(13, 27, 35, 0.82);
-@define-color nc_card rgba(13, 27, 35, 0.85);
-@define-color nc_card_alt #182830;
-@define-color nc_border rgba(96, 214, 139, 0.24);
-@define-color nc_border_subtle #182830;
-@define-color nc_accent #60d68b;
-@define-color nc_accent_soft #00d9ef;
-@define-color nc_hover #0e3e22;
-@define-color nc_fg #dce6df;
-@define-color nc_fg_muted #c8d3ca;
-@define-color nc_fg_dim #5a6e79;
-@define-color nc_urgent rgba(246, 118, 86, 0.65);
+@define-color nc_bg rgba(16, 16, 23, 0.78);
+@define-color nc_surface rgba(25, 25, 32, 0.82);
+@define-color nc_card rgba(25, 25, 32, 0.85);
+@define-color nc_card_alt #24242c;
+@define-color nc_border rgba(144, 188, 255, 0.24);
+@define-color nc_border_subtle #24242c;
+@define-color nc_accent #90bcff;
+@define-color nc_accent_soft #00ddd2;
+@define-color nc_hover #26354b;
+@define-color nc_fg #dde3ec;
+@define-color nc_fg_muted #c9d0da;
+@define-color nc_fg_dim #696975;
+@define-color nc_urgent rgba(240, 118, 131, 0.65);
