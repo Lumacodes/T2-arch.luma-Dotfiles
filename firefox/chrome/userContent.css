@@ -1,0 +1,203 @@
+/* ==========================================================================
+ * Firefox userContent.css — Obsidian Sage Architectural Canvas
+ * Matches userChrome.css, Ghostty dankcolors & ~/.cache/dms/dms-colors.json
+ * ========================================================================== */
+
+:root {
+  --bg-void: #0b0f0c;
+  --bg-elevated: #101612;
+  --bg-surface: #141c17;
+  --bg-surface-2: #1b251f;
+  --line-subtle: #1f2922;
+  --line-default: #2d3830;
+  --line-accent: rgba(174, 206, 184, 0.34);
+  --specular: inset 0 1px 0 rgba(233, 243, 234, 0.06);
+  --accent: #aeceb8;
+  --accent-container: #3c5947;
+  --accent-on-container: #cbebd4;
+  --accent-glow: rgba(174, 206, 184, 0.14);
+  --ink: #e9f3ea;
+  --ink-2: #b3c3b7;
+  --ink-muted: #6e7870;
+  --font-ui: "Inter", "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", "DejaVu Sans Mono", monospace;
+}
+
+/* ── Global Subtle Scrollbars & Selection ───────────────────────────────── */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #26312a transparent;
+}
+
+*:hover {
+  scrollbar-color: #3f4d43 transparent;
+}
+
+::selection {
+  background-color: var(--accent-container) !important;
+  color: var(--accent-on-container) !important;
+}
+
+/* ── Architectural Dot-Grid New Tab / Home / Blank ──────────────────────── */
+@-moz-document url("about:newtab"),
+               url("about:home"),
+               url("about:blank") {
+  body {
+    background-color: var(--bg-void) !important;
+    background-image:
+      radial-gradient(ellipse 68% 42% at 50% 0%, rgba(60, 89, 71, 0.24), transparent 72%),
+      radial-gradient(rgba(174, 206, 184, 0.09) 1px, transparent 1px) !important;
+    background-size: 100% 100%, 24px 24px !important;
+    background-attachment: fixed !important;
+    color: var(--ink) !important;
+    font-family: var(--font-ui) !important;
+  }
+
+  /* Subtle monochrome logo wordmark */
+  .search-wrapper .logo-and-wordmark .logo {
+    filter: grayscale(1) brightness(1.35) sepia(0.25) hue-rotate(85deg) opacity(0.85) !important;
+  }
+
+  .search-wrapper .logo-and-wordmark .wordmark {
+    fill: var(--ink) !important;
+    opacity: 0.85 !important;
+  }
+
+  /* Spotlight-style search bar */
+  .search-wrapper .search-handoff-button,
+  .search-wrapper input {
+    background: linear-gradient(180deg, #131a15 0%, #0e1410 100%) !important;
+    border: 1px solid var(--line-default) !important;
+    border-radius: 14px !important;
+    color: var(--ink-2) !important;
+    font-family: var(--font-mono) !important;
+    font-size: 13px !important;
+    box-shadow: var(--specular), 0 14px 40px rgba(0, 0, 0, 0.45) !important;
+    transition: border-color 150ms ease, box-shadow 180ms ease, transform 160ms ease !important;
+  }
+
+  .search-wrapper .search-handoff-button:hover,
+  .search-wrapper .search-handoff-button:focus,
+  .search-wrapper input:focus {
+    border-color: var(--line-accent) !important;
+    box-shadow: var(--specular), 0 0 0 4px var(--accent-glow), 0 18px 48px rgba(0, 0, 0, 0.55) !important;
+    transform: translateY(-1px) !important;
+  }
+
+  /* Matte architectural shortcut bento cards */
+  .top-site-outer {
+    padding: 8px 10px !important;
+  }
+
+  .top-site-outer .tile {
+    background: linear-gradient(180deg, var(--bg-surface) 0%, var(--bg-elevated) 100%) !important;
+    border: 1px solid var(--line-subtle) !important;
+    border-radius: 16px !important;
+    box-shadow: var(--specular), 0 6px 20px rgba(0, 0, 0, 0.28) !important;
+    transition: transform 150ms ease, border-color 150ms ease, background 150ms ease, box-shadow 180ms ease !important;
+  }
+
+  .top-site-outer .tile .icon-wrapper {
+    background-color: transparent !important;
+    filter: grayscale(0.35) opacity(0.82);
+    transition: filter 150ms ease, transform 150ms ease !important;
+  }
+
+  .top-site-outer:hover .tile,
+  .top-site-outer .top-site-inner > a:focus .tile {
+    background: linear-gradient(180deg, var(--bg-surface-2) 0%, var(--bg-surface) 100%) !important;
+    border-color: var(--line-accent) !important;
+    transform: translateY(-2px) !important;
+    box-shadow: var(--specular), 0 12px 28px rgba(0, 0, 0, 0.42), 0 0 0 2px var(--accent-glow) !important;
+  }
+
+  .top-site-outer:hover .tile .icon-wrapper {
+    filter: grayscale(0) opacity(1);
+    transform: scale(1.06) !important;
+  }
+
+  .top-site-outer .title {
+    color: var(--ink-muted) !important;
+    font-family: var(--font-mono) !important;
+    font-size: 11px !important;
+    letter-spacing: 0.01em !important;
+    transition: color 140ms ease !important;
+  }
+
+  .top-site-outer:hover .title {
+    color: var(--ink) !important;
+  }
+
+  .personalize-button,
+  .icon-settings {
+    background-color: var(--bg-elevated) !important;
+    border: 1px solid var(--line-subtle) !important;
+    border-radius: 10px !important;
+    color: var(--ink-muted) !important;
+  }
+
+  .personalize-button:hover {
+    background-color: var(--accent-container) !important;
+    border-color: var(--line-accent) !important;
+    color: var(--accent-on-container) !important;
+  }
+}
+
+/* ── Private Browsing (Clean Slate-Sage, Zero Neon Purple) ──────────────── */
+@-moz-document url("about:privatebrowsing") {
+  body {
+    background-color: #090d0e !important;
+    background-image:
+      radial-gradient(ellipse 60% 38% at 50% 0%, rgba(79, 108, 96, 0.22), transparent 72%),
+      radial-gradient(rgba(159, 195, 170, 0.07) 1px, transparent 1px) !important;
+    background-size: 100% 100%, 24px 24px !important;
+    color: var(--ink) !important;
+    font-family: var(--font-ui) !important;
+  }
+
+  .showPrivate.info {
+    background-color: var(--bg-elevated) !important;
+    border: 1px solid var(--line-default) !important;
+    border-radius: 14px !important;
+    box-shadow: var(--specular) !important;
+  }
+
+  .search-handoff-button {
+    background-color: var(--bg-elevated) !important;
+    border: 1px dashed var(--line-accent) !important;
+    border-radius: 14px !important;
+    font-family: var(--font-mono) !important;
+  }
+}
+
+/* ── Unified Internal about: Pages ──────────────────────────────────────── */
+@-moz-document url-prefix("about:") {
+  :root {
+    --in-content-page-background: var(--bg-void) !important;
+    --in-content-box-background: var(--bg-elevated) !important;
+    --in-content-box-border-color: var(--line-subtle) !important;
+    --in-content-page-color: var(--ink) !important;
+    --in-content-accent-color: var(--accent) !important;
+    --in-content-accent-color-active: var(--accent-on-container) !important;
+    --in-content-primary-button-background: var(--accent-container) !important;
+    --in-content-primary-button-background-hover: #476854 !important;
+    --in-content-primary-button-text-color: var(--accent-on-container) !important;
+    --in-content-button-background: var(--bg-surface) !important;
+    --in-content-button-background-hover: var(--bg-surface-2) !important;
+    --in-content-border-color: var(--line-default) !important;
+    --in-content-table-background: var(--bg-elevated) !important;
+    --in-content-table-header-background: var(--bg-surface) !important;
+  }
+}
+
+/* ── Cohesive Dark-Sage PDF Viewer Chrome ───────────────────────────────── */
+@-moz-document regexp("^.*\\.pdf(\\?.*|#.*)?$") {
+  :root {
+    --main-bgcolor: var(--bg-void) !important;
+    --toolbar-bg-color: var(--bg-elevated) !important;
+    --toolbar-border-color: var(--line-subtle) !important;
+    --sidebar-toolbar-bg-color: var(--bg-void) !important;
+    --body-bg-color: var(--bg-void) !important;
+    --button-hover-color: var(--bg-surface-2) !important;
+  }
+}

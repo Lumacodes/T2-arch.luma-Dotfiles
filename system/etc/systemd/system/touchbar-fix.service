@@ -1,0 +1,11 @@
+[Unit]
+Description=Retry appletbdrm USB init if T2 Touch Bar timed out (-110)
+After=multi-user.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/fix-touchbar.sh
+ExecStartPost=-/usr/bin/systemctl restart tiny-dfr.service
+
+[Install]
+WantedBy=multi-user.target

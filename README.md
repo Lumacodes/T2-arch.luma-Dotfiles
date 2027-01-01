@@ -1,34 +1,114 @@
-# T2 Arch + Niri Dotfiles
+# T2 Arch + Niri Dotfiles (`MacBookPro16,1`)
 
-Public dotfiles for a **MacBook (T2 Arch Linux)** setup running **Niri**, **DankMaterialShell (DMS)**, **Ghostty**, and **Luma Vibe**.
+Dotfiles, rice, custom DMS widgets, Firefox theme, and T2 MacBook Pro hardware tweaks for **Arch Linux (T2)** running **Niri**, **DankMaterialShell (DMS)**, **Ghostty**, and **Firefox**.
 
-## What's Included
+---
 
-### Window Manager & Shell
-- **Niri** (`.config/niri/`): Scrollable-tiling Wayland compositor configuration.
-- **DankMaterialShell / Quickshell** (`.config/dms/`): Status bar, control center, and custom `lumaMediaVibe` widget.
-- **Waybar** (`.config/waybar/`) & **Fuzzel** (`.config/fuzzel/`): Bar & app launcher configs.
-- **Matugen** (`.config/matugen/`): Material You / wallpaper-driven color generation.
+## Stack Overview
 
-### Terminal & Editor
-- **Ghostty** (`.config/ghostty/`) + **Starship** (`.config/starship.toml`): Terminal & clean prompt config.
-- **Neovim** (`.config/nvim/`): Editor configuration.
-- **Fastfetch** (`.config/fastfetch/`) & **Cava** (`.config/cava/`): System info & audio visualizer.
-- **xremap** (`.config/xremap/`): Key remapping.
+| Component | Details |
+| :--- | :--- |
+| **Hardware** | MacBook Pro 16,1 (T2 chip, `3072x1920 @ 1.6x` -> `1920x1200` logical, Intel iGPU + AMD Radeon Pro 5300M) |
+| **Compositor** | [Niri](https://github.com/YaLTeR/niri) (scrollable-tiling Wayland compositor) |
+| **Shell / Bar / Greeter** | [DankMaterialShell (DMS)](https://github.com/AvengeMedia/DankMaterialShell) + `dms-greeter` via `greetd` + custom Quickshell plugins |
+| **Terminal & Prompt** | [Ghostty](https://ghostty.org/) (`BlexMono Nerd Font`, frosted `0.80` opacity) + [Starship](https://starship.rs/) + `bash` |
+| **Browser Rice** | Firefox custom `userChrome.css`, `userContent.css`, and `user.js` (*Obsidian Sage Editorial* palette synced to DMS/Matugen) |
+| **Color Engine** | [Matugen](https://github.com/InioX/matugen) (`dankcolors` across Ghostty, GTK 3/4, Qt6, Firefox, Neovim, FZF, Niri) |
+| **Editor** | [Neovim](https://neovim.io/) (`craftzdog`-inspired config with LSP, Treesitter, dashboard, and `dankcolors`) |
+| **Input & Touch Bar** | `xremap` (system-wide macOS `⌘` shortcuts outside terminals) + `tiny-dfr` Touch Bar layout + 4/5-finger pinch Overview (`t2-pinch-overview`) |
 
-### Custom Scripts (`.local/bin/`)
-- `luma-vibe` (+ `.config/luma-vibe/`): PipeWire/CAVA 60fps audio-reactive vibe engine for DMS.
-- `ghostty-harmonize`: Syncs Ghostty & Starship colors with the current theme.
-- `t2-pinch-overview`: Touchpad pinch gesture for Niri overview.
-- `t2-gpu-status` / `t2-gpu-toggle`: T2 MacBook GPU status & switching helpers.
+---
+
+## Repository Structure
+
+```text
+.
+├── .config/
+│   ├── cava/                 # Audio visualizer shaders & themes
+│   ├── dgop/                 # DMS system monitor color palette
+│   ├── dms/                  # DankMaterialShell settings, profiles, and plugins:
+│   │   ├── plugins/lumaMediaVibe/  # Unified MPRIS media + FFT visualizer + Vibe toggle
+│   │   ├── plugins/t2GpuSwitch/    # Top-bar iGPU / dGPU switcher widget
+│   │   └── plugins/dankActions     # Custom DMS actions plugin
+│   ├── fastfetch/            # System info config
+│   ├── fuzzel/               # App launcher config
+│   ├── ghostty/              # Ghostty config + dankcolors / solarized-osaka themes
+│   ├── gtk-3.0/ & gtk-4.0/   # Matugen GTK theming (dank-colors.css)
+│   ├── luma-vibe/            # Luma Vibe Engine config & Quickshell overlay
+│   ├── matugen/              # Wallpaper-driven color generation templates
+│   ├── niri/                 # Niri config.kdl + DMS modular KDL includes
+│   ├── nvim/                 # Neovim config (plugins, LSP, keymaps, dankcolors)
+│   ├── qt6ct/                # Qt6 color palette & configuration
+│   ├── sakura/               # Fallback terminal config
+│   ├── starship.toml         # Clean emoji-free Starship prompt
+│   ├── systemd/user/         # User services (xremap.service, t2-pinch-overview.service)
+│   ├── waybar/               # Alternative Waybar config & CSS
+│   └── xremap/               # macOS Command (Super) keybindings for GUI apps
+├── .local/bin/
+│   ├── ghostty-harmonize     # Syncs Ghostty & Starship palettes with DMS/Matugen
+│   ├── luma-vibe             # PipeWire + CAVA 16-band 60fps FFT + kick/beat DSP daemon
+│   ├── t2-gpu-status         # Reports active iGPU/dGPU state
+│   ├── t2-gpu-toggle         # Switches environment.d GPU preference (iGPU / dGPU)
+│   └── t2-pinch-overview     # libinput 4/5-finger pinch gesture -> Niri overview
+├── firefox/
+│   ├── chrome/
+│   │   ├── userChrome.css    # Obsidian Sage vertical tabs, floating/clean URL bar & toolbar
+│   │   └── userContent.css   # Matching dark new-tab & internal pages styling
+│   └── user.js               # Smooth MSD trackpad physics, WebRender, compact UI, no clutter
+├── scripts/                  # T2 MacBook Pro Arch Linux setup & optimization scripts
+│   ├── fix-network.sh        # Jio NAT64 IPv6 priority + BCM4364 Wi-Fi powersave off
+│   ├── fix-touchbar.sh       # USB reset helper for 05ac:8302 appletbdrm Touch Bar
+│   ├── optimize-arch.sh      # Arch/T2 system optimizations
+│   ├── setup-mbp16-extras.sh # Thunderbolt idle power + MBP16,1 community tweaks
+│   └── thermal-fix.sh        # Thermal/RAPL/fan tuning helper for MBP16,1
+├── system/                   # Reference /etc and /usr/local/bin configs for T2 Arch
+│   ├── etc/
+│   │   ├── greetd/           # dms-greeter + niri-greeter.kdl
+│   │   ├── modprobe.d/       # apple-gmux, i915, thunderbolt idle power
+│   │   ├── systemd/system/   # rapl-limit, touchbar-fix, t2fanrd & tiny-dfr drop-ins
+│   │   ├── tiny-dfr/         # Touch Bar button layout (config.toml)
+│   │   └── udev/rules.d/     # NVMe scheduler & AMDGPU power management rules
+│   └── usr/local/bin/        # fix-touchbar.sh, set-rapl-limits.sh, t2-thermal-mode
+├── .bashrc                   # Mac-sharp bash config (live T2 GPU env sync, eza/bat/zoxide/starship)
+├── .bash_profile             # Login shell environment
+└── install.sh                # Automated symlink installer (backs up existing files to *.bak)
+```
+
+---
+
+## Highlights & Custom Features
+
+### 1. Firefox Bar & UI Rice (`firefox/`)
+- **Obsidian Sage Editorial** theme matched to DMS/Matugen and Ghostty (`#0b0f0c` / `#aeceb8`).
+- Tuned for `3072x1920 @ 1.6x` HiDPI scaling using `Inter` + `IBM Plex Mono`.
+- Snappy expand-on-hover vertical tabs (`110ms`), macOS-style spring trackpad overscroll physics (`apz.overscroll.enabled`, `msdPhysics`), GPU WebRender, and stripped telemetry/sponsored clutter.
+
+### 2. Custom DMS Bar Widgets & Luma Vibe (`.config/dms/plugins/`, `.local/bin/`)
+- **Luma Media & Vibe (`lumaMediaVibe`)**: Unified MPRIS media pill with album art aura, live PipeWire + CAVA 16-band FFT visualizer, and quick mouse gestures (right-click toggles Vibe Mode, middle-click play/pause, scroll skips tracks).
+- **T2 GPU Switch (`t2GpuSwitch`)**: Bar toggle between Intel iGPU and AMD Radeon Pro 5300M dGPU via `~/.config/environment.d/90-t2-gpu.conf` (auto-synced into new/running shells by `.bashrc`).
+
+### 3. macOS Muscle Memory on Niri (`.config/xremap/`, `.config/ghostty/`, `.local/bin/t2-pinch-overview`)
+- **`xremap`**: Maps `Super+C/V/X/Z/A/F/T/W/L/R/...` to standard Linux app shortcuts in GUI apps while **excluding terminals** so Ghostty keeps native `super+*` splits/tabs and Unix `Ctrl+C`.
+- **Touchpad & Touch Bar**: `t2-pinch-overview` binds 4/5-finger pinch gestures to Niri's Overview (`Mission Control`), alongside `tiny-dfr` Touch Bar configuration and `appletbdrm` wake/init fixes.
+
+---
 
 ## Installation
 
+### 1. User Dotfiles & Firefox Rice
 ```bash
-git clone <your-repo-url> ~/dotfiles
+git clone https://github.com/Lumacodes/T2-arch.luma-Dotfiles.git ~/dotfiles
 cd ~/dotfiles
 chmod +x install.sh
 ./install.sh
 ```
 
-> Existing configs in `~/.config/` are backed up with a `.bak` suffix before symlinking.
+`install.sh` safely backs up any existing non-symlinked configs to `*.bak`, links `.bashrc`, `.bash_profile`, `.config/*`, `.local/bin/*`, user systemd units, and automatically detects your Firefox `*.default*` profile under `~/.config/mozilla/firefox` or `~/.mozilla/firefox`.
+
+### 2. Enable User Services
+```bash
+systemctl --user enable --now xremap.service t2-pinch-overview.service
+```
+
+### 3. Optional: T2 MacBook Pro (`MacBookPro16,1`) System Tweaks
+Review the scripts in `scripts/` and files in `system/` before applying—they are **not** installed automatically by `install.sh` since they modify `/etc` and `/usr/local/bin` for T2 hardware (Touch Bar `appletbdrm`, `t2fanrd`, RAPL limits, `apple-gmux`, `amdgpu` PM, and `greetd`).

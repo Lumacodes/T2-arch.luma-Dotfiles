@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -euo pipefail
+DEV="/sys/bus/pci/devices/0000:03:00.0"
+RAPL="/sys/class/powercap/intel-rapl:0"
+case "${1:-}" in
+    eco)
+        [[ -w "$DEV/power_dpm_force_performance_level" ]] && echo low > "$DEV/power_dpm_force_performance_level"
+        [[ -w "$DEV/power/control" ]] && echo auto > "$DEV/power/control"
+        [[ -w "$RAPL/constraint_0_power_limit_uw" ]] && echo 35000000 > "$RAPL/constraint_0_power_limit_uw"
+        [[ -w "$RAPL/constraint_1_power_limit_uw" ]] && echo 60000000 > "$RAPL/constraint_1_power_limit_uw"
+        ;;
+    perf)
+        [[ -w "$DEV/power_dpm_force_performance_level" ]] && echo high > "$DEV/power_dpm_force_performance_level"
+        [[ -w "$DEV/power/control" ]] && echo on > "$DEV/power/control"
+        [[ -w "$RAPL/constraint_0_power_limit_uw" ]] && echo 45000000 > "$RAPL/constraint_0_power_limit_uw"
+        [[ -w "$RAPL/constraint_1_power_limit_uw" ]] && echo 75000000 > "$RAPL/constraint_1_power_limit_uw"
+        ;;
+    *)
+        echo "Usage: $0 {eco|perf}" >&2
+        exit 2
+        ;;
+esac

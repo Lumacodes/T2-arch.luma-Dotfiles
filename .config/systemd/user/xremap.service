@@ -1,0 +1,13 @@
+[Unit]
+Description=xremap — macOS-style shortcuts for niri
+After=graphical-session.target niri.service
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/xremap --watch=device /home/luma/.config/xremap/config.yml
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target

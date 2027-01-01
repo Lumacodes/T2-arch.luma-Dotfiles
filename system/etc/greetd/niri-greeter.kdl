@@ -1,0 +1,17 @@
+// Niri session configuration used by sl-greeter under greetd.
+
+hotkey-overlay {
+    skip-at-startup
+}
+
+spawn-at-startup "sh" "-c" "/usr/bin/sl-greeter; niri msg action quit --skip-confirmation"
+
+gestures {
+    hot-corners {
+        off
+    }
+}
+
+layout {
+    background-color "#000000"
+}

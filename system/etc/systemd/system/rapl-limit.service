@@ -1,0 +1,11 @@
+[Unit]
+Description=Cap Intel i7-9750H RAPL limits for MBP16,1 thermals (PL1=35W, PL2=60W)
+After=multi-user.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/set-rapl-limits.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
