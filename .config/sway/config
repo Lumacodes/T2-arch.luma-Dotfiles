@@ -85,8 +85,11 @@ bindsym $mod+Mod1+Shift+f exec nautilus
 bindsym $mod+Space exec $menu
 bindsym Mod1+Space exec $menu
 bindsym $mod+Mod1+c exec swaync-client -t -sw
+bindsym $mod+Mod1+d exec swaync-client -d -sw
 bindsym $mod+Mod1+v exec /home/luma/.local/bin/sway-cliphist
 bindsym $mod+Mod1+w exec /home/luma/.local/bin/sway-wallpaper
+bindsym $mod+Mod1+p exec /home/luma/.local/bin/sway-jump
+bindsym $mod+Mod1+equal exec /home/luma/.local/bin/sway-calc
 bindsym $mod+Ctrl+q exec swaylock -f
 bindsym $mod+Shift+c reload
 bindsym $mod+Shift+e exec ~/.local/bin/sway-powermenu

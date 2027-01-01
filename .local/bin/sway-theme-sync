@@ -23,6 +23,7 @@ SWAYLOCK_CONF = os.path.expanduser("~/.config/swaylock/config")
 DMS_COLORS_CACHE = os.path.expanduser("~/.cache/dms/dms-colors.json")
 DMS_TYPOGRAPHY_CACHE = os.path.expanduser("~/.cache/dms/dms-typography.json")
 SLURP_COLORS_CACHE = os.path.expanduser("~/.cache/dms/slurp-colors")
+FIREFOX_REPO_CSS = os.path.expanduser("~/dotfiles/firefox/chrome/dank-colors.css")
 GTK3_CSS = os.path.expanduser("~/.config/gtk-3.0/obsidian-sage.css")
 GTK4_CSS = os.path.expanduser("~/.config/gtk-4.0/obsidian-sage.css")
 QT6_COLORS = os.path.expanduser("~/.config/qt6ct/colors/obsidian-sage.conf")
@@ -308,6 +309,45 @@ def main() -> int:
         f"SLURP_BOX='#{hex8(surface, 'd8')}'\n"
     )
     gh.atomic_write(SLURP_COLORS_CACHE, slurp_env)
+
+    # Harmonize Firefox userChrome.css & userContent.css via :root:root override
+    ff_css = (
+        "/* Auto-generated from active wallpaper by sway-theme-sync */\n"
+        ":root:root {\n"
+        f"  --bg-void: {surf_lowest};\n"
+        f"  --bg-elevated: {bg};\n"
+        f"  --bg-surface: {surface};\n"
+        f"  --bg-surface-2: {surf_high};\n"
+        f"  --bg-surface-3: {surf_highest};\n"
+        f"  --line-subtle: {surf_low};\n"
+        f"  --line-default: {card_alt};\n"
+        f"  --line-strong: {fg_dim};\n"
+        f"  --line-accent: {hex_rgba(accent, 0.34)};\n"
+        f"  --specular: inset 0 1px 0 {hex_rgba(fg, 0.06)};\n"
+        f"  --accent: {accent};\n"
+        f"  --accent-soft: {accent_soft};\n"
+        f"  --accent-container: {sel_bg};\n"
+        f"  --accent-on-container: {sel_fg};\n"
+        f"  --accent-glow: {hex_rgba(accent, 0.14)};\n"
+        f"  --danger: {urgent};\n"
+        f"  --danger-bg: {hex_rgba(urgent, 0.18)};\n"
+        f"  --ink: {fg};\n"
+        f"  --ink-2: {fg_muted};\n"
+        f"  --ink-muted: {fg_dim};\n"
+        "}\n"
+    )
+    ff_targets = [FIREFOX_REPO_CSS]
+    for base in ("~/.config/mozilla/firefox", "~/.mozilla/firefox"):
+        for prof in glob.glob(os.path.join(os.path.expanduser(base), "*.default*")):
+            chrome_dir = os.path.join(prof, "chrome")
+            if os.path.isdir(chrome_dir):
+                ff_targets.append(os.path.join(chrome_dir, "dank-colors.css"))
+    seen_real = set()
+    for target in ff_targets:
+        real = os.path.realpath(target)
+        if real not in seen_real:
+            seen_real.add(real)
+            gh.atomic_write(real, ff_css)
 
     # Harmonize GTK3 & GTK4 (Nautilus, Pavucontrol, file pickers)
     gtk_css = (

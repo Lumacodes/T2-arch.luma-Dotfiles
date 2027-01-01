@@ -1,0 +1,23 @@
+/* Auto-generated from active wallpaper by sway-theme-sync */
+:root:root {
+  --bg-void: #0a090f;
+  --bg-elevated: #121017;
+  --bg-surface: #1a1820;
+  --bg-surface-2: #211f27;
+  --bg-surface-3: #2a2932;
+  --line-subtle: #15141b;
+  --line-default: #26242d;
+  --line-strong: #6b6874;
+  --line-accent: rgba(180, 176, 255, 0.34);
+  --specular: inset 0 1px 0 rgba(226, 226, 236, 0.06);
+  --accent: #b4b0ff;
+  --accent-soft: #c5c4fd;
+  --accent-container: #32314a;
+  --accent-on-container: #f1f1f8;
+  --accent-glow: rgba(180, 176, 255, 0.14);
+  --danger: #f07683;
+  --danger-bg: rgba(240, 118, 131, 0.18);
+  --ink: #e2e2ec;
+  --ink-2: #ceceda;
+  --ink-muted: #6b6874;
+}

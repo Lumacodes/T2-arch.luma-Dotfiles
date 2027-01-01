@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Instant fuzzel math/hex/unit evaluator -> copies result to clipboard (Cmd+Alt+=).
+set -euo pipefail
+
+prompt="Calc  "
+last=""
+
+while true; do
+    expr=$(printf '%s' "${last}" | fuzzel --dmenu --prompt="$prompt" --lines=1 --width=46) || exit 0
+    expr="${expr#"${expr%%[![:space:]]*}"}"
+    [[ -n "$expr" ]] || exit 0
+
+    # If user hits Enter on the previous result line, copy & exit cleanly
+    if [[ "$expr" == "$last" ]]; then
+        printf '%s' "$last" | wl-copy
+        notify-send "Calculator" "Copied: $last" 2>/dev/null || true
+        exit 0
+    fi
+
+    res=$(python3 - "$expr" <<'PY'
+import math, sys
+expr = sys.argv[1].strip().replace("^", "**")
+ns = {k: getattr(math, k) for k in dir(math) if not k.startswith("_")}
+ns.update({"abs": abs, "round": round, "min": min, "max": max, "hex": hex, "bin": bin, "oct": oct, "int": int, "float": float})
+try:
+    val = eval(expr, {"__builtins__": {}}, ns)
+    if isinstance(val, float) and val.is_integer():
+        val = int(val)
+    elif isinstance(val, float):
+        val = round(val, 8)
+    print(val)
+except Exception as e:
+    print(f"ERR: {e}")
+PY
+)
+    if [[ "$res" == ERR:* ]]; then
+        prompt="Err  "
+        last=""
+    else
+        printf '%s' "$res" | wl-copy
+        prompt="= ${res}  "
+        last="$res"
+    fi
+done

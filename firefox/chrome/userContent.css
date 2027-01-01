@@ -1,7 +1,8 @@
 /* ==========================================================================
- * Firefox userContent.css — Obsidian Sage Architectural Canvas
+ * Firefox userContent.css — Wallpaper-Adaptive Obsidian Architectural Canvas
  * Matches userChrome.css, Ghostty dankcolors & ~/.cache/dms/dms-colors.json
  * ========================================================================== */
+@import url("dank-colors.css");
 
 :root {
   --bg-void: #0b0f0c;

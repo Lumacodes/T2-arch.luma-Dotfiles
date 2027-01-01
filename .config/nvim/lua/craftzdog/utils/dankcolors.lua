@@ -71,7 +71,7 @@ function M.load()
 		accent2 = raw.p4 or "#99c3b9",
 		green = raw.p2 or "#2dd18b",
 		yellow = raw.p1 or "#c4a84a",
-		red = "#fa746f",
+		red = raw.p1 or "#fa746f",
 		border = border,
 		selection = sel,
 		muted = muted,

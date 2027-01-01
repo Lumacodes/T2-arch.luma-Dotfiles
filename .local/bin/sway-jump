@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Zero-friction project/directory teleporter via zoxide + fuzzel -> Ghostty (Cmd+Alt+P).
+set -euo pipefail
+
+dirs=$(
+    {
+        zoxide query -l 2>/dev/null || true
+        printf '%s\n' "$HOME/dotfiles"
+        find "$HOME/Projects" -mindepth 1 -maxdepth 2 -type d 2>/dev/null || true
+    } | awk -v home="$HOME" '
+        NF && !seen[$0]++ {
+            if ($0 == home) next
+            if (index($0, home "/") == 1)
+                print "~" substr($0, length(home) + 1)
+            else
+                print $0
+        }
+    ' | head -n 60
+)
+
+[[ -n "$dirs" ]] || exit 0
+chosen=$(printf '%s\n' "$dirs" | fuzzel --dmenu --prompt="Jump  " --lines=10 --width=54) || exit 0
+[[ -n "$chosen" ]] || exit 0
+
+target="${chosen/#\~/$HOME}"
+[[ -d "$target" ]] || exit 0
+exec ghostty --working-directory="$target"

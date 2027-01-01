@@ -1,12 +1,13 @@
 /* ==========================================================================
- * Firefox userChrome.css — Obsidian Sage Editorial Rice
- * Crafted for niri + DMS Matugen (MacBookPro16,1, 3072x1920 @ 1.6x)
+ * Firefox userChrome.css — Wallpaper-Adaptive Obsidian Editorial Rice
+ * Crafted for Sway/Niri + OKLCH Theme Sync (MacBookPro16,1, 3072x1920 @ 1.6x)
  * Colors match Ghostty dankcolors & ~/.cache/dms/dms-colors.json
- * Fonts use installed system faces: Inter + IBM Plex Mono
+ * Fonts use installed system faces: Inter + BlexMono Nerd Font
  * ========================================================================== */
+@import url("dank-colors.css");
 
 :root {
-  /* Core Palette */
+  /* Core Palette (fallbacks when dank-colors.css is absent) */
   --bg-void: #0b0f0c;
   --bg-elevated: #101612;
   --bg-surface: #141c17;

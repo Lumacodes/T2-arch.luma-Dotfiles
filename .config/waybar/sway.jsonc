@@ -116,13 +116,15 @@
 
     "mpris": {
         "format": "{player_icon}  {title}",
-        "format-paused": "󰏤  {title}",
+        "format-paused": "󰏤",
         "player-icons": {
             "default": "󰎈",
             "firefox": "󰎈",
             "spotify": "󰓇"
         },
-        "max-length": 24,
+        "title-len": 18,
+        "ellipsis": "…",
+        "tooltip-format": "{player} · {status}\n{dynamic}\nClick: play/pause · Scroll: prev/next",
         "on-click": "playerctl play-pause",
         "on-scroll-up": "playerctl next",
         "on-scroll-down": "playerctl previous"
@@ -222,9 +224,24 @@
     },
 
     "custom/notifications": {
-        "format": "󰂚",
+        "format": "{icon}",
+        "format-icons": {
+            "notification": "󰂚",
+            "none": "󰂚",
+            "dnd-notification": "󰂛",
+            "dnd-none": "󰂛",
+            "inhibited-notification": "󰂚",
+            "inhibited-none": "󰂚",
+            "dnd-inhibited-notification": "󰂛",
+            "dnd-inhibited-none": "󰂛"
+        },
+        "return-type": "json",
+        "exec-if": "which swaync-client",
+        "exec": "swaync-client -swb",
+        "escape": true,
         "tooltip": false,
-        "on-click": "swaync-client -t -sw"
+        "on-click": "swaync-client -t -sw",
+        "on-click-right": "swaync-client -d -sw"
     },
 
     "custom/power": {

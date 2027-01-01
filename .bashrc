@@ -225,14 +225,27 @@ __build_prompt() {
 
 PROMPT_COMMAND=__build_prompt
 
-# ── Luma modern CLI + OKLCH wallpaper sync ────────────────────────────────────
-[ -f "$HOME/.cache/dms/fzf-theme.sh" ] && source "$HOME/.cache/dms/fzf-theme.sh"
+# ── Luma modern CLI + OKLCH wallpaper sync (cached shell init for <35ms boot) ─
+__init_cache_dir="$HOME/.cache/dms"
+mkdir -p "$__init_cache_dir"
+
+__source_cached_init() {
+    local name="$1" bin_path="$2" gen_cmd="$3"
+    local cache="$__init_cache_dir/init-${name}.bash"
+    if [[ ! -r "$cache" || "$bin_path" -nt "$cache" ]]; then
+        eval "$gen_cmd" > "$cache.tmp" 2>/dev/null && mv -f "$cache.tmp" "$cache"
+    fi
+    # shellcheck disable=SC1090
+    [[ -r "$cache" ]] && source "$cache"
+}
+
+[ -f "$__init_cache_dir/fzf-theme.sh" ] && source "$__init_cache_dir/fzf-theme.sh"
 if command -v fd >/dev/null 2>&1; then
     export FZF_DEFAULT_COMMAND='fd --type f --hidden --follow --exclude .git'
     export FZF_CTRL_T_COMMAND="$FZF_DEFAULT_COMMAND"
     export FZF_ALT_C_COMMAND='fd --type d --hidden --follow --exclude .git'
 fi
-if command -v fzf >/dev/null 2>&1; then
+if __bin=$(command -v fzf 2>/dev/null); then
     if command -v bat >/dev/null 2>&1; then
         export FZF_CTRL_T_OPTS="--preview 'bat --style=numbers --color=always --line-range :300 {} 2>/dev/null' --bind 'ctrl-/:change-preview-window(down|hidden|)'"
     fi
@@ -240,10 +253,10 @@ if command -v fzf >/dev/null 2>&1; then
         export FZF_ALT_C_OPTS="--preview 'eza --tree --color=always --icons=auto --level=2 {} 2>/dev/null'"
     fi
     export FZF_CTRL_R_OPTS="--sort --exact"
-    eval "$(fzf --bash 2>/dev/null)" || true
+    __source_cached_init "fzf" "$__bin" '"$__bin" --bash'
 fi
-if command -v zoxide >/dev/null 2>&1; then
-    eval "$(zoxide init bash)"
+if __bin=$(command -v zoxide 2>/dev/null); then
+    __source_cached_init "zoxide" "$__bin" '"$__bin" init bash'
 fi
 if command -v eza >/dev/null 2>&1; then
     alias ls='eza --icons=auto --group-directories-first'
@@ -280,7 +293,8 @@ mkcd() {
     mkdir -p -- "$1" && builtin cd -- "$1"
 }
 
-if command -v starship >/dev/null 2>&1; then
+if __bin=$(command -v starship 2>/dev/null); then
     PROMPT_COMMAND='__sync_t2_gpu_env'
-    eval "$(starship init bash)"
+    __source_cached_init "starship" "$__bin" '"$__bin" init bash --print-full-init'
 fi
+unset __bin __init_cache_dir

@@ -8,7 +8,7 @@ MediaLayerDefault = true
 
 # Set this to false if you want to hide the button outline,
 # leaving only the text/logo
-ShowButtonOutlines = true
+ShowButtonOutlines = false
 
 # Set this to true to slowly shift the entire screen contents.
 # In theory this helps with screen longevity, but macos does not bother doing it
@@ -38,7 +38,7 @@ ActiveBrightness = 128
 # With a quick double press of the FN key switch the default layer.
 # 0 disables the feature, >0 defines how quick the double press must be in ms.
 # A sensible value to try is around 200.
-DoublePressSwitchLayers = 0
+DoublePressSwitchLayers = 200
 
 # This key defines the contents of the primary layer
 # (the one with F{number} keys)
