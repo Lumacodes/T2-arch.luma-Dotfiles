@@ -92,6 +92,7 @@ Dotfiles, rice, custom DMS widgets, Firefox theme, and T2 MacBook Pro hardware t
 │   ├── optimize-arch.sh      # Arch/T2 system optimizations
 │   ├── setup-all-extras.sh   # Installs wl-clip-persist/yazi/btop & enables T2 Touch ID
 │   ├── setup-mbp16-extras.sh # Thunderbolt idle power + MBP16,1 community tweaks
+│   ├── setup-plymouth.sh     # Installs Obsidian Sage Retina Plymouth boot theme
 │   ├── setup-tiny-dfr.sh     # Touch Bar tweaks (no outlines + double-tap Fn flip)
 │   ├── setup-uinput.sh       # Grants input-group /dev/uinput access for xremap
 │   └── thermal-fix.sh        # Thermal/RAPL/fan tuning helper for MBP16,1
@@ -102,6 +103,7 @@ Dotfiles, rice, custom DMS widgets, Firefox theme, and T2 MacBook Pro hardware t
 │   │   ├── systemd/system/   # rapl-limit, touchbar-fix, t2fanrd & tiny-dfr drop-ins
 │   │   ├── tiny-dfr/         # Touch Bar button layout (config.toml)
 │   │   └── udev/rules.d/     # NVMe scheduler & AMDGPU power management rules
+│   ├── plymouth/obsidian-sage/ # Custom Retina Obsidian Sage boot splash theme
 │   └── usr/local/bin/        # fix-touchbar.sh, set-rapl-limits.sh, t2-thermal-mode
 ├── .bashrc                   # Mac-sharp bash config (live T2 GPU env sync, eza/bat/zoxide/starship)
 ├── .bash_profile             # Login shell environment
