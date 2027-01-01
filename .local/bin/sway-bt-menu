@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Lightweight fuzzel Bluetooth menu (toggle power or connect/disconnect paired devices).
+set -euo pipefail
+
+powered=$(bluetoothctl show | awk '/Powered:/ {print $2}')
+if [[ "$powered" == "yes" ]]; then
+    toggle_line="󰂲  Turn Bluetooth Off"
+else
+    toggle_line="󰂯  Turn Bluetooth On"
+fi
+
+devices=$(bluetoothctl devices Paired | sed 's/^Device //')
+menu="$toggle_line"
+if [[ "$powered" == "yes" && -n "$devices" ]]; then
+    while IFS= read -r line; do
+        mac="${line%% *}"
+        name="${line#* }"
+        conn=$(bluetoothctl info "$mac" | awk '/Connected:/ {print $2}')
+        if [[ "$conn" == "yes" ]]; then
+            menu+=$'\n'"󰂱  Disconnect $name ($mac)"
+        else
+            menu+=$'\n'"󰂯  Connect $name ($mac)"
+        fi
+    done <<< "$devices"
+fi
+
+chosen=$(printf '%s\n' "$menu" | fuzzel --dmenu --prompt="󰂯  " --lines=7 --width=36) || exit 0
+case "$chosen" in
+    *"Turn Bluetooth Off"*) bluetoothctl power off ;;
+    *"Turn Bluetooth On"*)  bluetoothctl power on ;;
+    *"Disconnect "*)
+        mac="${chosen##*(}"
+        mac="${mac%)}"
+        bluetoothctl disconnect "$mac"
+        ;;
+    *"Connect "*)
+        mac="${chosen##*(}"
+        mac="${mac%)}"
+        bluetoothctl connect "$mac"
+        ;;
+esac

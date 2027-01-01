@@ -1,0 +1,33 @@
+# Swaylock — Obsidian Sage Minimalist Lockscreen
+color=0b0f0c
+font=IBM Plex Mono
+font-size=13
+indicator-radius=92
+indicator-thickness=5
+indicator-idle-visible
+show-failed-attempts
+ignore-empty-password
+
+inside-color=101612cc
+inside-clear-color=141c17cc
+inside-ver-color=1b251fcc
+inside-wrong-color=2b1516cc
+
+ring-color=2d3830
+ring-clear-color=aeceb8
+ring-ver-color=3c5947
+ring-wrong-color=fa746f
+
+key-hl-color=aeceb8
+bs-hl-color=fa746f
+separator-color=00000000
+
+text-color=e9f3ea
+text-clear-color=aeceb8
+text-ver-color=cbebd4
+text-wrong-color=fa746f
+
+line-color=00000000
+line-clear-color=00000000
+line-ver-color=00000000
+line-wrong-color=00000000

@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# macOS-style Cmd+Tab / Opt+Tab window switcher across all Sway workspaces via fuzzel.
+set -euo pipefail
+
+entries=$(swaymsg -t get_tree | python3 - <<'PY'
+import json, sys
+
+def walk(node, ws_name=""):
+    if node.get("type") == "workspace":
+        ws_name = node.get("name", "")
+    if node.get("pid") and node.get("name") is not None:
+        app = node.get("app_id") or (node.get("window_properties") or {}).get("class") or "app"
+        title = (node.get("name") or "").replace("\n", " ")[:60]
+        mark = "● " if node.get("focused") else "  "
+        print(f"{node['id']}\t{mark}[{ws_name}] {app} — {title}")
+    for c in node.get("nodes", []) + node.get("floating_nodes", []):
+        walk(c, ws_name)
+
+walk(json.load(sys.stdin))
+PY
+)
+
+[[ -n "$entries" ]] || exit 0
+chosen=$(printf '%s\n' "$entries" | cut -f2- | fuzzel --dmenu --prompt="Switch  " --lines=8 --width=54) || exit 0
+[[ -n "$chosen" ]] || exit 0
+
+con_id=$(printf '%s\n' "$entries" | grep -F "$chosen" | head -n1 | cut -f1)
+[[ -n "$con_id" ]] && swaymsg "[con_id=$con_id] focus" >/dev/null

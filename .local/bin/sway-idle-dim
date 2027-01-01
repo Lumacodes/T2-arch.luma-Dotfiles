@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Save current gmux_backlight brightness and dim to 15% only if currently brighter.
+set -euo pipefail
+
+DEV="gmux_backlight"
+pct=$(brightnessctl -m -d "$DEV" 2>/dev/null | cut -d, -f4 | tr -d '%' || echo "0")
+brightnessctl -q -s -d "$DEV"
+if [[ "$pct" =~ ^[0-9]+$ ]] && (( pct > 15 )); then
+    brightnessctl -q -d "$DEV" set 15%
+fi

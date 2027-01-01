@@ -26,7 +26,7 @@ Dotfiles, rice, custom DMS widgets, Firefox theme, and T2 MacBook Pro hardware t
 | Component | Details |
 | :--- | :--- |
 | **Hardware** | MacBook Pro 16,1 (T2 chip, `3072x1920 @ 1.6x` -> `1920x1200` logical, Intel iGPU + AMD Radeon Pro 5300M) |
-| **Compositor** | [Niri](https://github.com/YaLTeR/niri) (scrollable-tiling Wayland compositor) |
+| **Compositor** | [Niri](https://github.com/YaLTeR/niri) (daily scrollable-tiling) + [Sway](https://swaywm.org/) (ultra-lightweight iGPU-only battery mode) |
 | **Shell / Bar / Greeter** | [DankMaterialShell (DMS)](https://github.com/AvengeMedia/DankMaterialShell) + `dms-greeter` via `greetd` + custom Quickshell plugins |
 | **Terminal & Prompt** | [Ghostty](https://ghostty.org/) (`BlexMono Nerd Font`, frosted `0.80` opacity) + [Starship](https://starship.rs/) + `bash` |
 | **Browser Rice** | Firefox custom `userChrome.css`, `userContent.css`, and `user.js` (*Obsidian Sage Editorial* palette synced to DMS/Matugen) |
@@ -55,16 +55,28 @@ Dotfiles, rice, custom DMS widgets, Firefox theme, and T2 MacBook Pro hardware t
 │   ├── matugen/              # Wallpaper-driven color generation templates
 │   ├── niri/                 # Niri config.kdl + DMS modular KDL includes
 │   ├── nvim/                 # Neovim config (plugins, LSP, keymaps, dankcolors)
-│   ├── qt6ct/                # Qt6 color palette & configuration
+│   ├── mpv/                  # VA-API Intel iGPU hardware-accelerated video config
+│   ├── qt6ct/                # Qt6 Obsidian Sage palette & configuration
 │   ├── sakura/               # Fallback terminal config
 │   ├── starship.toml         # Clean emoji-free Starship prompt
+│   ├── sway/                 # Battery-first, iGPU-only Sway config with macOS shortcuts
+│   ├── swaylock/             # Minimalist Obsidian Sage lockscreen
+│   ├── swaync/               # Obsidian Sage Control Center (sliders, MPRIS, DND)
 │   ├── systemd/user/         # User services (xremap.service, t2-pinch-overview.service)
-│   ├── waybar/               # Alternative Waybar config & CSS
+│   ├── waybar/               # Floating pill Waybar (sway.jsonc + config.jsonc + Obsidian Sage CSS)
 │   └── xremap/               # macOS Command (Super) keybindings for GUI apps
 ├── .local/bin/
 │   ├── ghostty-harmonize     # Syncs Ghostty & Starship palettes with DMS/Matugen
 │   ├── luma-vibe             # PipeWire + CAVA 16-band 60fps FFT + kick/beat DSP daemon
-│   ├── t2-gpu-status         # Reports active iGPU/dGPU state
+│   ├── sway-bt-menu          # Fuzzel Bluetooth power & device menu
+│   ├── sway-cliphist         # Fuzzel clipboard history picker (cliphist)
+│   ├── sway-eco-init         # Enforces Intel iGPU-only, RAPL 35W/60W & balanced EPP
+│   ├── sway-idle-dim         # Safe 2m display dim (never brightens dim screens)
+│   ├── sway-idle-suspend     # Battery-only 15m auto-suspend (skips when on AC)
+│   ├── sway-powermenu        # Obsidian Sage fuzzel power menu
+│   ├── sway-shot             # macOS-style screenshots (full / region / window)
+│   ├── sway-window-switcher  # macOS Cmd+Tab / Opt+Tab window switcher via fuzzel
+│   ├── t2-gpu-status         # Reports active iGPU/dGPU state, max temp & SMC watts
 │   ├── t2-gpu-toggle         # Switches environment.d GPU preference (iGPU / dGPU)
 │   └── t2-pinch-overview     # libinput 4/5-finger pinch gesture -> Niri overview
 ├── firefox/
@@ -76,7 +88,9 @@ Dotfiles, rice, custom DMS widgets, Firefox theme, and T2 MacBook Pro hardware t
 │   ├── fix-network.sh        # Jio NAT64 IPv6 priority + BCM4364 Wi-Fi powersave off
 │   ├── fix-touchbar.sh       # USB reset helper for 05ac:8302 appletbdrm Touch Bar
 │   ├── optimize-arch.sh      # Arch/T2 system optimizations
+│   ├── setup-all-extras.sh   # Installs wl-clip-persist/yazi/btop & enables T2 Touch ID
 │   ├── setup-mbp16-extras.sh # Thunderbolt idle power + MBP16,1 community tweaks
+│   ├── setup-uinput.sh       # Grants input-group /dev/uinput access for xremap
 │   └── thermal-fix.sh        # Thermal/RAPL/fan tuning helper for MBP16,1
 ├── system/                   # Reference /etc and /usr/local/bin configs for T2 Arch
 │   ├── etc/

@@ -9,6 +9,7 @@ keymap:
     application:
       not:
         - com.mitchellh.ghostty
+        - ghostty
         - Alacritty
         - kitty
         - foot

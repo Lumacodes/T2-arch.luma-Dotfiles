@@ -227,6 +227,12 @@ fi
 if command -v lazygit >/dev/null 2>&1; then
     alias lg="lazygit"
 fi
+if command -v yazi >/dev/null 2>&1; then
+    alias fm="yazi"
+fi
+if command -v btop >/dev/null 2>&1; then
+    alias top="btop"
+fi
 if command -v starship >/dev/null 2>&1; then
     eval "$(starship init bash)"
 fi

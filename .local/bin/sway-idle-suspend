@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Suspend only when running on battery so AC builds/downloads never sleep mid-task.
+set -euo pipefail
+
+bat_stat=$(cat /sys/class/power_supply/macsmc-battery/status 2>/dev/null || echo "Unknown")
+if [[ "$bat_stat" == "Discharging" ]]; then
+    systemctl suspend
+fi

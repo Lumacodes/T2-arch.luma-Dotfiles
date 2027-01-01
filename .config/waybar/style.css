@@ -1,94 +1,208 @@
-/* Minimal Mac-sharp Waybar theme matched to DMS/Matugen dankcolors */
+/* Obsidian Sage Editorial — Waybar Theme (DMS-inspired seamless floating pill bar) */
 * {
-    font-family: "IBM Plex Mono", "Noto Sans Mono", monospace;
+    font-family: "Inter", "BlexMono Nerd Font", "IBM Plex Mono", sans-serif;
     font-size: 12px;
+    font-weight: 500;
     border: none;
     border-radius: 0;
     min-height: 0;
 }
 
 window#waybar {
-    background: rgba(11, 15, 12, 0.80);
+    background: rgba(11, 15, 12, 0.88);
     color: #e9f3ea;
-    border: 1px solid rgba(174, 206, 184, 0.22);
-    border-radius: 10px;
+    border: 1px solid rgba(174, 206, 184, 0.20);
+    border-radius: 999px;
 }
 
+window#waybar.empty #window {
+    background: transparent;
+    padding: 0;
+    margin: 0;
+}
+
+#custom-launcher,
 #workspaces,
+#mode,
 #window,
+#mpris,
 #clock,
 #custom-gpu,
+#backlight,
 #pulseaudio,
 #network,
+#bluetooth,
 #battery,
-#tray {
-    padding: 0 10px;
-    margin: 4px 0;
-    border-radius: 6px;
+#tray,
+#custom-notifications,
+#custom-power {
+    padding: 0 9px;
+    margin: 4px 1px;
+    border-radius: 999px;
+    background: transparent;
+    transition: background 140ms ease, color 140ms ease;
+}
+
+#custom-launcher {
+    color: #aeceb8;
+    font-family: "BlexMono Nerd Font", monospace;
+    font-size: 15px;
+    padding: 0 10px 0 14px;
+    margin-left: 2px;
+}
+
+#custom-launcher:hover {
+    background: rgba(60, 89, 71, 0.45);
+    color: #e9f3ea;
+}
+
+#workspaces {
+    background: rgba(20, 28, 23, 0.90);
+    border: 1px solid rgba(174, 206, 184, 0.12);
+    padding: 2px 4px;
+    margin: 4px 4px;
 }
 
 #workspaces button {
+    font-family: "BlexMono Nerd Font", monospace;
+    font-size: 11px;
     padding: 0 7px;
+    margin: 1px 1px;
     color: #6e7870;
-    border-radius: 6px;
+    border-radius: 999px;
+    transition: all 140ms ease;
 }
 
-#workspaces button.active {
-    background: rgba(60, 89, 71, 0.75);
-    color: #e9f3ea;
+#workspaces button.active,
+#workspaces button.focused {
+    background: #aeceb8;
+    color: #0b0f0c;
+    font-weight: 700;
+    padding: 0 13px;
+}
+
+#workspaces button.urgent {
+    background: rgba(250, 116, 111, 0.30);
+    color: #fa746f;
 }
 
 #workspaces button:hover {
-    background: rgba(60, 89, 71, 0.40);
+    background: rgba(60, 89, 71, 0.45);
     color: #e9f3ea;
 }
 
+#mode {
+    background: rgba(250, 116, 111, 0.22);
+    color: #fa746f;
+    font-weight: 600;
+}
+
 #window {
-    color: #9fc3aa;
+    color: #b3c3b7;
+    padding: 0 10px;
+}
+
+#mpris {
+    background: rgba(20, 28, 23, 0.92);
+    border: 1px solid rgba(174, 206, 184, 0.18);
+    color: #aeceb8;
+    padding: 0 12px;
+    margin-right: 4px;
+}
+
+#mpris.paused {
+    color: #6e7870;
+    border-color: rgba(110, 120, 112, 0.20);
 }
 
 #clock {
     color: #e9f3ea;
     font-weight: 600;
+    letter-spacing: 0.2px;
 }
 
-/* T2 GPU Toggle pill */
+/* T2 GPU & Thermal Pill */
 #custom-gpu {
+    font-family: "BlexMono Nerd Font", monospace;
+    font-size: 11.5px;
     font-weight: 600;
     padding: 0 11px;
-    transition: background 150ms ease;
+    margin-right: 2px;
 }
 
 #custom-gpu.igpu {
     background: rgba(60, 89, 71, 0.55);
-    color: #aeceb8;
+    border: 1px solid rgba(174, 206, 184, 0.22);
+    color: #cbebd4;
 }
 
 #custom-gpu.dgpu {
-    background: rgba(236, 142, 106, 0.25);
+    background: rgba(236, 142, 106, 0.22);
+    border: 1px solid rgba(236, 142, 106, 0.35);
     color: #ec8e6a;
 }
 
-#custom-gpu.pending {
-    background: rgba(255, 240, 114, 0.22);
-    color: #fff072;
+#custom-gpu.hot {
+    background: rgba(250, 116, 111, 0.22);
+    border: 1px solid rgba(250, 116, 111, 0.40);
+    color: #fa746f;
 }
 
 #custom-gpu:hover {
-    background: rgba(174, 206, 184, 0.25);
+    background: rgba(174, 206, 184, 0.28);
+}
+
+#backlight,
+#pulseaudio,
+#network,
+#bluetooth,
+#battery {
+    color: #b3c3b7;
+    font-family: "BlexMono Nerd Font", "Inter", sans-serif;
+    font-size: 11.5px;
+    padding: 0 7px;
+}
+
+#battery {
+    color: #aeceb8;
 }
 
 #battery.warning {
-    color: #fff072;
+    color: #e49e37;
 }
 
 #battery.critical {
-    color: #ec8e6a;
+    background: rgba(250, 116, 111, 0.22);
+    color: #fa746f;
 }
 
-tooltip {
-    background: rgba(20, 27, 23, 0.96);
+#custom-notifications {
+    color: #aeceb8;
+    font-family: "BlexMono Nerd Font", monospace;
+    font-size: 13px;
+    padding: 0 9px;
+}
+
+#custom-power {
+    color: #b3c3b7;
+    font-family: "BlexMono Nerd Font", monospace;
+    font-size: 13px;
+    padding: 0 13px 0 9px;
+    margin-right: 2px;
+}
+
+#custom-power:hover {
+    background: rgba(250, 116, 111, 0.22);
+    color: #fa746f;
+}
+
+#custom-notifications:hover,
+#backlight:hover,
+#pulseaudio:hover,
+#network:hover,
+#bluetooth:hover,
+#clock:hover,
+#mpris:hover {
+    background: rgba(60, 89, 71, 0.40);
     color: #e9f3ea;
-    border: 1px solid rgba(174, 206, 184, 0.28);
-    border-radius: 8px;
 }

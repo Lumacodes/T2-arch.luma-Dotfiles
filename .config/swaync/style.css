@@ -1,0 +1,141 @@
+/* SwayNC — Obsidian Sage Control Center (zero blur, buttery 60fps on iGPU) */
+* {
+  font-family: "Inter", "BlexMono Nerd Font", sans-serif;
+  color: #e9f3ea;
+}
+
+.control-center {
+  background: rgba(11, 15, 12, 0.94);
+  border: 1px solid rgba(174, 206, 184, 0.24);
+  border-radius: 16px;
+  padding: 12px;
+}
+
+.notification-row .notification-background {
+  background: transparent;
+  padding: 4px 0;
+}
+
+.notification-row .notification-background .notification {
+  background: rgba(16, 22, 18, 0.95);
+  border: 1px solid rgba(174, 206, 184, 0.22);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin: 0;
+}
+
+.notification-row .notification-background .notification.critical {
+  border-color: rgba(250, 116, 111, 0.65);
+}
+
+.summary {
+  font-weight: 600;
+  font-size: 13px;
+  color: #e9f3ea;
+}
+
+.body {
+  font-size: 12px;
+  color: #b3c3b7;
+}
+
+.time {
+  font-family: "BlexMono Nerd Font", monospace;
+  font-size: 11px;
+  color: #6e7870;
+}
+
+.close-button {
+  background: #1b251f;
+  color: #b3c3b7;
+  border-radius: 999px;
+  min-width: 20px;
+  min-height: 20px;
+}
+
+.close-button:hover {
+  background: #3c5947;
+  color: #e9f3ea;
+}
+
+.widget-title > label {
+  font-weight: 600;
+  font-size: 14px;
+  color: #aeceb8;
+}
+
+.widget-title > button {
+  background: #1b251f;
+  border: 1px solid #2d3830;
+  border-radius: 8px;
+  padding: 4px 12px;
+  font-size: 12px;
+  color: #b3c3b7;
+}
+
+.widget-title > button:hover {
+  background: #3c5947;
+  color: #e9f3ea;
+}
+
+.widget-dnd {
+  margin: 8px 0 4px 0;
+  padding: 6px 10px;
+  background: #101612;
+  border: 1px solid #1f2922;
+  border-radius: 10px;
+  font-size: 12.5px;
+  color: #b3c3b7;
+}
+
+.widget-dnd > switch {
+  background: #1b251f;
+  border: 1px solid #2d3830;
+  border-radius: 999px;
+}
+
+.widget-dnd > switch:checked {
+  background: #3c5947;
+  border-color: #aeceb8;
+}
+
+.widget-mpris {
+  background: #101612;
+  border: 1px solid #1f2922;
+  border-radius: 12px;
+  padding: 8px;
+  margin: 6px 0;
+}
+
+.widget-mpris-title {
+  font-weight: 600;
+  font-size: 13px;
+  color: #e9f3ea;
+}
+
+.widget-mpris-subtitle {
+  font-size: 11.5px;
+  color: #9fc3aa;
+}
+
+.widget-volume,
+.widget-backlight {
+  background: #101612;
+  border: 1px solid #1f2922;
+  border-radius: 10px;
+  padding: 6px 10px;
+  margin: 4px 0;
+}
+
+.widget-volume scale trough,
+.widget-backlight scale trough {
+  background: #1b251f;
+  border-radius: 999px;
+  min-height: 6px;
+}
+
+.widget-volume scale highlight,
+.widget-backlight scale highlight {
+  background: #aeceb8;
+  border-radius: 999px;
+}

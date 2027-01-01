@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Sleek Obsidian Sage power menu via fuzzel --dmenu (replaces ugly swaynag).
+set -euo pipefail
+
+chosen=$(printf "󰌾  Lock\n󰤄  Suspend\n󰍃  Logout\n󰜉  Reboot\n󰐥  Shutdown\n" | \
+    fuzzel --dmenu --prompt="⏻  " --lines=5 --width=22)
+
+case "$chosen" in
+    *Lock*)     exec swaylock -f ;;
+    *Suspend*)  exec systemctl suspend ;;
+    *Logout*)   exec swaymsg exit ;;
+    *Reboot*)   exec systemctl reboot ;;
+    *Shutdown*) exec systemctl poweroff ;;
+esac
