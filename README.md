@@ -14,6 +14,11 @@ Dotfiles, rice, custom DMS widgets, Firefox theme, and T2 MacBook Pro hardware t
 | :---: | :---: |
 | ![Ghostty Terminal](assets/ghostty-terminal.png) | ![Firefox Rice](assets/firefox-rice.png) |
 
+<p align="center">
+  <strong>DMS Top Bar — <code>lumaMediaVibe</code> + <code>t2GpuSwitch</code> (ECO / dGPU Live Telemetry)</strong><br/>
+  <img src="assets/dms-bar-gpuswitch.png" alt="DMS Bar with lumaMediaVibe and t2GpuSwitch"/>
+</p>
+
 ---
 
 ## Stack Overview
@@ -97,7 +102,7 @@ Dotfiles, rice, custom DMS widgets, Firefox theme, and T2 MacBook Pro hardware t
 
 ### 2. Custom DMS Bar Widgets & Luma Vibe (`.config/dms/plugins/`, `.local/bin/`)
 - **Luma Media & Vibe (`lumaMediaVibe`)**: Unified MPRIS media pill with album art aura, live PipeWire + CAVA 16-band FFT visualizer, and quick mouse gestures (right-click toggles Vibe Mode, middle-click play/pause, scroll skips tracks).
-- **T2 GPU Switch (`t2GpuSwitch`)**: Bar toggle between Intel iGPU and AMD Radeon Pro 5300M dGPU via `~/.config/environment.d/90-t2-gpu.conf` (auto-synced into new/running shells by `.bashrc`).
+- **T2 GPU Switch (`t2GpuSwitch`)**: Live top-bar telemetry (`ECO` / `dGPU` / `AUTO`, max CPU/GPU temp °C, and Apple SMC `PSTR` system power in Watts) with one-click switching between **ECO** (Intel iGPU routing, AMD DPM `low`, runtime PM `auto`, RAPL `35W/60W`, `power-saver`/`balanced`) and **PERF / dGPU** (AMD Radeon Pro 5300M DPM `high`, RAPL `45W/75W`, `performance` profile, and `DRI_PRIME` / `MESA_VK_DEVICE_SELECT` / `VK_ICD_FILENAMES` via `~/.config/environment.d/90-t2-gpu.conf`, auto-synced into shells by `.bashrc`).
 
 ### 3. macOS Muscle Memory on Niri (`.config/xremap/`, `.config/ghostty/`, `.local/bin/t2-pinch-overview`)
 - **`xremap`**: Maps `Super+C/V/X/Z/A/F/T/W/L/R/...` to standard Linux app shortcuts in GUI apps while **excluding terminals** so Ghostty keeps native `super+*` splits/tabs and Unix `Ctrl+C`.
