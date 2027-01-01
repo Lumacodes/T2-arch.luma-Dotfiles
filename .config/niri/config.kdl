@@ -1,0 +1,666 @@
+// This config is in the KDL format: https://kdl.dev
+// "/-" comments out the following node.
+// Check the wiki for a full description of the configuration:
+// https://niri-wm.github.io/niri/Configuration:-Introduction
+
+// Input device configuration.
+// Find the full list of options on the wiki:
+// https://niri-wm.github.io/niri/Configuration:-Input
+input {
+    keyboard {
+        xkb {
+            // You can set rules, model, layout, variant and options.
+            // For more information, see xkeyboard-config(7).
+
+            // For example:
+            // layout "us,ru"
+            // options "compose:ralt,ctrl:nocaps"
+
+            // For switching layouts, it's better to use a niri release bind
+            // rather than an xkb option. Search below for switch-layout.
+
+            // If this section is empty, niri will fetch xkb settings
+            // from org.freedesktop.locale1. You can control these using
+            // localectl set-x11-keymap.
+        }
+
+        // Snappy macOS-fast key repeat across all apps (defaults are 600ms / 25)
+        repeat-delay 220
+        repeat-rate 45
+
+        // Enable numlock on startup, omitting this setting disables it.
+        numlock
+    }
+
+    // Next sections include libinput settings.
+    // Omitting settings disables them, or leaves them at their default values.
+    // All commented-out settings here are examples, not defaults.
+    touchpad {
+        // off
+        tap
+        dwt
+        dwtp
+        // drag false
+        // drag-lock
+        natural-scroll
+        click-method "clickfinger"
+        // accel-speed 0.2
+        // accel-profile "flat"
+        pinch-sensitivity 1.0
+        scroll-method "two-finger"
+        // disabled-on-external-mouse
+    }
+
+    mouse {
+        // off
+        // natural-scroll
+        // accel-speed 0.2
+        // accel-profile "flat"
+        // scroll-method "no-scroll"
+    }
+
+    trackpoint {
+        // off
+        // natural-scroll
+        // accel-speed 0.2
+        // accel-profile "flat"
+        // scroll-method "on-button-down"
+        // scroll-button 273
+        // scroll-button-lock
+        // middle-emulation
+    }
+
+    // Uncomment this to make the mouse warp to the center of newly focused windows.
+    // warp-mouse-to-focus
+
+    // Focus windows and outputs automatically when moving the mouse into them.
+    // Setting max-scroll-amount="0%" makes it work only on windows already fully on screen.
+    focus-follows-mouse max-scroll-amount="0%"
+}
+
+// You can configure outputs by their name, which you can find
+// by running `niri msg outputs` while inside a niri instance.
+// The built-in laptop monitor is usually called "eDP-1".
+// Find more information on the wiki:
+// https://niri-wm.github.io/niri/Configuration:-Outputs
+// Remember to uncomment the node by removing "/-"!
+// Exact MacBook Pro 16" pro scaling: 3072x1920 / 1.6 = 1920x1200 (exact integer logical
+// resolution & exact wp_fractional_scale_v1 value 192/120). Spacious yet crisp.
+output "eDP-1" {
+    mode "3072x1920@60.000"
+    scale 1.6
+    transform "normal"
+}
+
+output "eDP-2" {
+    off
+}
+
+/-output "eDP-1" {
+    // Uncomment this line to disable this output.
+    // off
+
+    // Resolution and, optionally, refresh rate of the output.
+    // The format is "<width>x<height>" or "<width>x<height>@<refresh rate>".
+    // If the refresh rate is omitted, niri will pick the highest refresh rate
+    // for the resolution.
+    // If the mode is omitted altogether or is invalid, niri will pick one automatically.
+    // Run `niri msg outputs` while inside a niri instance to list all outputs and their modes.
+    mode "1920x1080@120.030"
+
+    // You can use integer or fractional scale, for example use 1.5 for 150% scale.
+    scale 2
+
+    // Transform allows to rotate the output counter-clockwise, valid values are:
+    // normal, 90, 180, 270, flipped, flipped-90, flipped-180 and flipped-270.
+    transform "normal"
+
+    // Position of the output in the global coordinate space.
+    // This affects directional monitor actions like "focus-monitor-left", and cursor movement.
+    // The cursor can only move between directly adjacent outputs.
+    // Output scale and rotation has to be taken into account for positioning:
+    // outputs are sized in logical, or scaled, pixels.
+    // For example, a 3840×2160 output with scale 2.0 will have a logical size of 1920×1080,
+    // so to put another output directly adjacent to it on the right, set its x to 1920.
+    // If the position is unset or results in an overlap, the output is instead placed
+    // automatically.
+    position x=1280 y=0
+}
+
+// Settings that influence how windows are positioned and sized.
+// Find more information on the wiki:
+// https://niri-wm.github.io/niri/Configuration:-Layout
+// DMS color palette (placed before layout so custom border overrides below take precedence).
+include "dms/layout.kdl"
+include "dms/colors.kdl"
+
+layout {
+    // Set gaps around windows in logical pixels.
+    gaps 8
+
+    // When to center a column when changing focus, options are:
+    // - "never", default behavior, focusing an off-screen column will keep at the left
+    //   or right edge of the screen.
+    // - "always", the focused column will always be centered.
+    // - "on-overflow", focusing a column will center it if it doesn't fit
+    //   together with the previously focused column.
+    center-focused-column "never"
+
+    // You can customize the widths that "switch-preset-column-width" (Mod+R) toggles between.
+    preset-column-widths {
+        // Proportion sets the width as a fraction of the output width, taking gaps into account.
+        // For example, you can perfectly fit four windows sized "proportion 0.25" on an output.
+        // The default preset widths are 1/3, 1/2 and 2/3 of the output.
+        proportion 0.33333
+        proportion 0.5
+        proportion 0.66667
+
+        // Fixed sets the width in logical pixels exactly.
+        // fixed 1920
+    }
+
+    // You can also customize the heights that "switch-preset-window-height" (Mod+Ctrl+Shift+R) toggles between.
+    // preset-window-heights { }
+
+    // You can change the default width of the new windows.
+    default-column-width { proportion 0.5; }
+    // If you leave the brackets empty, the windows themselves will decide their initial width.
+    // default-column-width {}
+
+    // By default focus ring and border are rendered as a solid background rectangle
+    // behind windows. That is, they will show up through semitransparent windows.
+    // This is because windows using client-side decorations can have an arbitrary shape.
+    //
+    // If you don't like that, you should uncomment `prefer-no-csd` below.
+    // Niri will draw focus ring and border *around* windows that agree to omit their
+    // client-side decorations.
+    //
+    // Alternatively, you can override it with a window rule called
+    // `draw-border-with-background`.
+
+    // You can change how the focus ring looks.
+    focus-ring {
+        // Disabled in favor of the crisp Hyprland-style border below.
+        off
+        width 2
+
+        // You can also use gradients. They take precedence over solid colors.
+        // Gradients are rendered the same as CSS linear-gradient(angle, from, to).
+        // The angle is the same as in linear-gradient, and is optional,
+        // defaulting to 180 (top-to-bottom gradient).
+        // You can use any CSS linear-gradient tool on the web to set these up.
+        // Changing the color space is also supported, check the wiki for more info.
+        //
+        // active-gradient from="#80c8ff" to="#c7ff7f" angle=45
+
+        // You can also color the gradient relative to the entire view
+        // of the workspace, rather than relative to just the window itself.
+        // To do that, set relative-to="workspace-view".
+        //
+        // inactive-gradient from="#505050" to="#808080" angle=45 relative-to="workspace-view"
+    }
+
+    // You can also add a border. It's similar to the focus ring, but always visible.
+    border {
+        // Razor-thin macOS/Hyprland-style hairline border on every window.
+        // Colors are driven dynamically by dms/colors.kdl (Matugen theme).
+        on
+
+        width 1
+
+        // Gradients can use a few different interpolation color spaces.
+        // For example, this is a pastel rainbow gradient via in="oklch longer hue".
+        //
+        // active-gradient from="#e5989b" to="#ffb4a2" angle=45 relative-to="workspace-view" in="oklch longer hue"
+
+        // inactive-gradient from="#505050" to="#808080" angle=45 relative-to="workspace-view"
+    }
+
+    // Drop shadows disabled for lower frame latency on Intel UHD 630 at 3072x1920.
+    shadow {
+        off
+
+        // By default, the shadow draws only around its window, and not behind it.
+        // Uncomment this setting to make the shadow draw behind its window.
+        //
+        // Note that niri has no way of knowing about the CSD window corner
+        // radius. It has to assume that windows have square corners, leading to
+        // shadow artifacts inside the CSD rounded corners. This setting fixes
+        // those artifacts.
+        //
+        // However, instead you may want to set prefer-no-csd and/or
+        // geometry-corner-radius. Then, niri will know the corner radius and
+        // draw the shadow correctly, without having to draw it behind the
+        // window. These will also remove client-side shadows if the window
+        // draws any.
+        //
+        // draw-behind-window true
+
+        // You can change how shadows look. The values below are in logical
+        // pixels and match the CSS box-shadow properties.
+
+        // Softness controls the shadow blur radius.
+        softness 18
+
+        // Spread expands the shadow.
+        spread 0
+
+        // Offset moves the shadow relative to the window.
+        offset x=0 y=8
+
+        // Shadow color is driven by dms/colors.kdl.
+        // color "#0007"
+    }
+
+    // Struts shrink the area occupied by windows, similarly to layer-shell panels.
+    // You can think of them as a kind of outer gaps. They are set in logical pixels.
+    // Left and right struts will cause the next window to the side to always be visible.
+    // Top and bottom struts will simply add outer gaps in addition to the area occupied by
+    // layer-shell panels and regular gaps.
+    struts {
+        // left 64
+        // right 64
+        // top 64
+        // bottom 64
+    }
+}
+
+// Add lines like this to spawn processes at startup.
+// Note that running niri as a session supports xdg-desktop-autostart,
+// which may be more convenient to use.
+// See the binds section below for more spawn examples.
+
+// This line starts waybar, a commonly used bar for Wayland compositors.
+// spawn-at-startup "waybar"
+
+// To run a shell command (with variables, pipes, etc.), use spawn-sh-at-startup:
+// spawn-sh-at-startup "qs -c ~/source/qs/MyAwesomeShell"
+
+hotkey-overlay {
+    // Uncomment this line to disable the "Important Hotkeys" pop-up at startup.
+    // skip-at-startup
+}
+
+// Uncomment this line to ask the clients to omit their client-side decorations if possible.
+// If the client will specifically ask for CSD, the request will be honored.
+// Additionally, clients will be informed that they are tiled, removing some client-side rounded corners.
+// This option will also fix border/focus ring drawing behind some semitransparent windows.
+// After enabling or disabling this, you need to restart the apps for this to take effect.
+prefer-no-csd
+
+// You can change the path where screenshots are saved.
+// A ~ at the front will be expanded to the home directory.
+// The path is formatted with strftime(3) to give you the screenshot date and time.
+screenshot-path "~/Pictures/Screenshots/Screenshot from %Y-%m-%d %H-%M-%S.png"
+
+// You can also set this to null to disable saving screenshots to disk.
+// screenshot-path null
+
+// Animation settings.
+// The wiki explains how to configure individual animations:
+// https://niri-wm.github.io/niri/Configuration:-Animations
+// Critically-damped macOS-crisp springs (zero bounce, zero sub-pixel tail lag).
+animations {
+    on
+    slowdown 1.0
+    workspace-switch {
+        spring damping-ratio=1.0 stiffness=1100 epsilon=0.002
+    }
+    horizontal-view-movement {
+        spring damping-ratio=1.0 stiffness=1100 epsilon=0.002
+    }
+    window-movement {
+        spring damping-ratio=1.0 stiffness=1100 epsilon=0.002
+    }
+    window-open {
+        spring damping-ratio=1.0 stiffness=950 epsilon=0.002
+    }
+    window-close {
+        spring damping-ratio=1.0 stiffness=950 epsilon=0.002
+    }
+    window-resize {
+        spring damping-ratio=1.0 stiffness=950 epsilon=0.002
+    }
+    overview-open-close {
+        spring damping-ratio=1.0 stiffness=900 epsilon=0.002
+    }
+    config-notification-open-close {
+        spring damping-ratio=0.8 stiffness=800 epsilon=0.001
+    }
+    exit-confirmation-open-close {
+        spring damping-ratio=0.8 stiffness=800 epsilon=0.001
+    }
+    screenshot-ui-open {
+        spring damping-ratio=1.0 stiffness=1600 epsilon=0.001
+    }
+    recent-windows-close {
+        spring damping-ratio=1.0 stiffness=1600 epsilon=0.001
+    }
+}
+
+// Window rules let you adjust behavior for individual windows.
+// Find more information on the wiki:
+// https://niri-wm.github.io/niri/Configuration:-Window-Rules
+
+// Work around WezTerm's initial configure bug
+// by setting an empty default-column-width.
+window-rule {
+    // This regular expression is intentionally made as specific as possible,
+    // since this is the default config, and we want no false positives.
+    // You can get away with just app-id="wezterm" if you want.
+    match app-id=r#"^org\.wezfurlong\.wezterm$"#
+    default-column-width {}
+}
+
+// Open the Firefox picture-in-picture player as floating by default.
+window-rule {
+    // This app-id regular expression will work for both:
+    // - host Firefox (app-id is "firefox")
+    // - Flatpak Firefox (app-id is "org.mozilla.firefox")
+    match app-id=r#"firefox$"# title="^Picture-in-Picture$"
+    open-floating true
+}
+
+// Example: block out two password managers from screen capture.
+// (This example rule is commented out with a "/-" in front.)
+/-window-rule {
+    match app-id=r#"^org\.keepassxc\.KeePassXC$"#
+    match app-id=r#"^org\.gnome\.World\.Secrets$"#
+
+    block-out-from "screen-capture"
+
+    // Use this instead if you want them visible on third-party screenshot tools.
+    // block-out-from "screencast"
+
+    // You can also hide the window entirely instead of drawing a black rectangle.
+    // Careful: this way you could unintentionally expose sensitive data.
+    // block-out-from "screencast" kind="hide"
+}
+
+// Rounded corners & crisp clipping for all windows (Hyprland-style).
+window-rule {
+    geometry-corner-radius 12
+    clip-to-geometry true
+    draw-border-with-background false
+}
+
+// Subtle dim on inactive windows so the focused window pops.
+// Keep inactive windows opaque for zero wasted 3K alpha-blend overdraw (Ghostty still blurs cleanly).
+/-window-rule {
+    match is-active=false
+    opacity 0.94
+}
+
+// Cinematic frosted glass blur with subtle film-grain depth.
+blur {
+    passes 2
+    offset 3
+    noise 0.015
+    saturation 1.32
+}
+
+// Enable cached frosted blur behind translucent Ghostty terminals (butter-smooth swipes).
+window-rule {
+    match app-id=r#"^com\.mitchellh\.ghostty$"#
+    background-effect {
+        blur true
+        xray true
+    }
+    draw-border-with-background false
+}
+
+// Frosted glass blur, shadow & rounded clip behind fuzzel launcher (Mod+D).
+layer-rule {
+    match namespace="^launcher$"
+    geometry-corner-radius 14
+    background-effect {
+        blur true
+        xray false
+    }
+    shadow {
+        on
+        softness 36
+        spread 0
+        offset x=0 y=12
+    }
+}
+
+binds {
+    // ── macOS-First Keybind Architecture (MacBookPro16,1 T2) ─────────────────
+    // Physical keyboard: ⌃ Control = Ctrl | ⌥ Option = Alt | ⌘ Command = Mod (Super)
+    //
+    // Design rule:
+    //   • ⌘C/V/X/Z/A/F/S/R/W/T/N/L/P/B/D/H/M/1..9 stay FREE for apps (Ghostty, Firefox, editors).
+    //   • ⌘ handles true macOS system shortcuts (Spotlight, Switcher, Lock, Screenshots, Quit).
+    //   • ⌃ handles macOS Mission Control & Spaces (⌃↑/↓/←/→, ⌃1..9).
+    //   • ⌃⌥ handles Rectangle-style window tiling/movement; ⌘⌥ focuses windows/columns.
+    //   • ⌘⇧+Arrows resizes the focused window/column.
+
+    // Show niri hotkey cheatsheet (⌘?)
+    Mod+Shift+Slash hotkey-overlay-title="Show Hotkey Cheatsheet" { show-hotkey-overlay; }
+
+    // ── macOS System & DMS Shell ─────────────────────────────────────────────
+    // ⌘Return is provided by dms/binds.kdl (opens Ghostty) — keeping ⌘T free for New Tab.
+    Mod+Space   hotkey-overlay-title="Spotlight (DMS)" { spawn "dms" "ipc" "call" "spotlight" "toggle"; }
+    Alt+Space   hotkey-overlay-title="Spotlight Bar (DMS)" { spawn "dms" "ipc" "call" "spotlight-bar" "toggle"; }
+    Mod+Ctrl+Q  hotkey-overlay-title="Lock Screen" { spawn "dms" "ipc" "call" "lock" "lock"; }
+    Super+Alt+L hotkey-overlay-title="Lock Screen (fallback)" { spawn "dms" "ipc" "call" "lock" "lock"; }
+    Mod+Alt+V   hotkey-overlay-title="Clipboard History" { spawn "dms" "ipc" "call" "clipboard" "toggle"; }
+    Mod+Alt+C   hotkey-overlay-title="Control Center" { spawn "dms" "ipc" "call" "control-center" "toggle"; }
+    Mod+Alt+D   hotkey-overlay-title="DMS Dashboard" { spawn "dms" "ipc" "call" "dash" "toggle" ""; }
+    Mod+Shift+E hotkey-overlay-title="Power Menu" { spawn "dms" "ipc" "call" "powermenu" "toggle"; }
+    Mod+Alt+Shift+P hotkey-overlay-title="Sleep Monitors" { power-off-monitors; }
+
+    Super+Alt+S allow-when-locked=true hotkey-overlay-title=null { spawn-sh "pkill orca || exec orca"; }
+
+    // ── macOS Screenshots (⌘⇧3 / ⌘⇧4 / ⌘⇧5) ─────────────────────────────────
+    Mod+Shift+3 hotkey-overlay-title="Screenshot: Full Screen" { screenshot-screen; }
+    Mod+Shift+4 hotkey-overlay-title="Screenshot: Selection" { screenshot; }
+    Mod+Shift+5 hotkey-overlay-title="Screenshot: Window" { screenshot-window; }
+    Print       { screenshot; }
+    Ctrl+Print  { screenshot-screen; }
+    Alt+Print   { screenshot-window; }
+
+    // ── Media & Hardware Keys ────────────────────────────────────────────────
+    XF86AudioRaiseVolume allow-when-locked=true { spawn-sh "wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.1+ -l 1.0"; }
+    XF86AudioLowerVolume allow-when-locked=true { spawn-sh "wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.1-"; }
+    XF86AudioMute        allow-when-locked=true { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"; }
+    XF86AudioMicMute     allow-when-locked=true { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"; }
+
+    XF86AudioPlay        allow-when-locked=true { spawn-sh "playerctl play-pause"; }
+    XF86AudioPause       allow-when-locked=true { spawn-sh "playerctl play-pause"; }
+    XF86AudioStop        allow-when-locked=true { spawn-sh "playerctl stop"; }
+    XF86AudioPrev        allow-when-locked=true { spawn-sh "playerctl previous"; }
+    XF86AudioNext        allow-when-locked=true { spawn-sh "playerctl next"; }
+
+    XF86MonBrightnessUp        allow-when-locked=true { spawn "brightnessctl" "-d" "gmux_backlight" "set" "+10%"; }
+    XF86MonBrightnessDown      allow-when-locked=true { spawn "brightnessctl" "-d" "gmux_backlight" "set" "10%-"; }
+    XF86KbdBrightnessUp        allow-when-locked=true { spawn "brightnessctl" "-d" ":white:kbd_backlight" "set" "+10%"; }
+    XF86KbdBrightnessDown      allow-when-locked=true { spawn "brightnessctl" "-d" ":white:kbd_backlight" "set" "10%-"; }
+    Ctrl+XF86MonBrightnessUp   allow-when-locked=true { spawn "brightnessctl" "-d" ":white:kbd_backlight" "set" "+10%"; }
+    Ctrl+XF86MonBrightnessDown allow-when-locked=true { spawn "brightnessctl" "-d" ":white:kbd_backlight" "set" "10%-"; }
+
+    XF86TouchpadToggle repeat=false { toggle-touchpad; }
+
+    // ── macOS Mission Control & Spaces ───────────────────────────────────────
+    // ⌃↑/↓ = Mission Control | ⌘⌃←/→ & ⌘⌃1..9 = Spaces
+    // (Leaves Ctrl+Left/Right & Ctrl+1..9 free so xremap's ⌥←/→ word-jump & ⌘1..9 tabs never collide.)
+    Mod {
+        release { toggle-overview; }
+    }
+    Ctrl+Up          hotkey-overlay-title="Mission Control" { toggle-overview; }
+    Ctrl+Down        hotkey-overlay-title="Close Mission Control" { close-overview; }
+    Mod+Ctrl+Left    hotkey-overlay-title="Previous Space" { focus-workspace-up; }
+    Mod+Ctrl+Right   hotkey-overlay-title="Next Space" { focus-workspace-down; }
+    Mod+Ctrl+Shift+Left  hotkey-overlay-title="Move to Previous Space" { move-column-to-workspace-up; }
+    Mod+Ctrl+Shift+Right hotkey-overlay-title="Move to Next Space" { move-column-to-workspace-down; }
+
+    Mod+Ctrl+1 { focus-workspace 1; }
+    Mod+Ctrl+2 { focus-workspace 2; }
+    Mod+Ctrl+3 { focus-workspace 3; }
+    Mod+Ctrl+4 { focus-workspace 4; }
+    Mod+Ctrl+5 { focus-workspace 5; }
+    Mod+Ctrl+6 { focus-workspace 6; }
+    Mod+Ctrl+7 { focus-workspace 7; }
+    Mod+Ctrl+8 { focus-workspace 8; }
+    Mod+Ctrl+9 { focus-workspace 9; }
+
+    Ctrl+Alt+1 { move-column-to-workspace 1; }
+    Ctrl+Alt+2 { move-column-to-workspace 2; }
+    Ctrl+Alt+3 { move-column-to-workspace 3; }
+    Ctrl+Alt+4 { move-column-to-workspace 4; }
+    Ctrl+Alt+5 { move-column-to-workspace 5; }
+    Ctrl+Alt+6 { move-column-to-workspace 6; }
+    Ctrl+Alt+7 { move-column-to-workspace 7; }
+    Ctrl+Alt+8 { move-column-to-workspace 8; }
+    Ctrl+Alt+9 { move-column-to-workspace 9; }
+
+    // ── Window Lifecycle (macOS ⌘Q / ⌘⌃F / ⌘⇧F) ─────────────────────────────
+    Mod+Q       repeat=false hotkey-overlay-title="Close Window" { close-window; }
+    Alt+F4      repeat=false { close-window; }
+    Mod+Ctrl+F  repeat=false hotkey-overlay-title="Fullscreen Window" { fullscreen-window; }
+    Mod+Shift+F repeat=false hotkey-overlay-title="Fullscreen Window" { fullscreen-window; }
+
+    // ── Resize Focused Window/Column (⌘⇧ + Arrows, ⌃⌥ + -/=) ────────────────
+    Mod+Shift+Left  hotkey-overlay-title="Shrink Width" { set-column-width "-10%"; }
+    Mod+Shift+Right hotkey-overlay-title="Grow Width" { set-column-width "+10%"; }
+    Mod+Shift+Up    hotkey-overlay-title="Shrink Height" { set-window-height "-10%"; }
+    Mod+Shift+Down  hotkey-overlay-title="Grow Height" { set-window-height "+10%"; }
+    Ctrl+Alt+Minus  { set-column-width "-10%"; }
+    Ctrl+Alt+Equal  { set-column-width "+10%"; }
+    Ctrl+Alt+Shift+Minus { set-window-height "-10%"; }
+    Ctrl+Alt+Shift+Equal { set-window-height "+10%"; }
+
+    // ── Focus Columns/Windows (⌘⌥ + Arrows / HJKL — leaves ⌘←/→ free!) ─────
+    Mod+Alt+Left  { focus-column-left; }
+    Mod+Alt+Down  { focus-window-down; }
+    Mod+Alt+Up    { focus-window-up; }
+    Mod+Alt+Right { focus-column-right; }
+    Mod+Alt+H     { focus-column-left; }
+    Mod+Alt+J     { focus-window-down; }
+    Mod+Alt+K     { focus-window-up; }
+    Mod+Alt+L     { focus-column-right; }
+    Mod+Alt+Home  { focus-column-first; }
+    Mod+Alt+End   { focus-column-last; }
+
+    // ── Move Columns/Windows (⌃⌥ + Arrows / HJKL — Rectangle convention) ────
+    Ctrl+Alt+Left  { move-column-left; }
+    Ctrl+Alt+Down  { move-window-down; }
+    Ctrl+Alt+Up    { move-window-up; }
+    Ctrl+Alt+Right { move-column-right; }
+    Ctrl+Alt+H     { move-column-left; }
+    Ctrl+Alt+J     { move-window-down; }
+    Ctrl+Alt+K     { move-window-up; }
+    Ctrl+Alt+L     { move-column-right; }
+    Ctrl+Alt+Home  { move-column-to-first; }
+    Ctrl+Alt+End   { move-column-to-last; }
+
+    // ── Rectangle-Style Tiling Actions (⌃⌥ + Key) ───────────────────────────
+    Ctrl+Alt+Return       hotkey-overlay-title="Maximize Column" { maximize-column; }
+    Ctrl+Alt+F            hotkey-overlay-title="Maximize to Edges" { maximize-window-to-edges; }
+    Ctrl+Alt+C            hotkey-overlay-title="Center Column" { center-column; }
+    Ctrl+Alt+Shift+C      { center-visible-columns; }
+    Ctrl+Alt+E            { expand-column-to-available-width; }
+    Ctrl+Alt+R            hotkey-overlay-title="Cycle Column Width" { switch-preset-column-width; }
+    Ctrl+Alt+Shift+R      { switch-preset-column-width-back; }
+    Ctrl+Alt+0            hotkey-overlay-title="Reset Window Height" { reset-window-height; }
+    Ctrl+Alt+T            hotkey-overlay-title="Toggle Tabbed Column" { toggle-column-tabbed-display; }
+    Ctrl+Alt+V            hotkey-overlay-title="Toggle Floating" { toggle-window-floating; }
+    Ctrl+Alt+Shift+V      { switch-focus-between-floating-and-tiling; }
+    Ctrl+Alt+BracketLeft  { consume-or-expel-window-left; }
+    Ctrl+Alt+BracketRight { consume-or-expel-window-right; }
+    Ctrl+Alt+Comma        { consume-window-into-column; }
+    Ctrl+Alt+Period       { expel-window-from-column; }
+
+    // ── Multi-Monitor (⌘⌃⌥ + Arrows) ────────────────────────────────────────
+    Mod+Ctrl+Alt+Left        { focus-monitor-left; }
+    Mod+Ctrl+Alt+Down        { focus-monitor-down; }
+    Mod+Ctrl+Alt+Up          { focus-monitor-up; }
+    Mod+Ctrl+Alt+Right       { focus-monitor-right; }
+    Mod+Ctrl+Alt+Shift+Left  { move-column-to-monitor-left; }
+    Mod+Ctrl+Alt+Shift+Down  { move-column-to-monitor-down; }
+    Mod+Ctrl+Alt+Shift+Up    { move-column-to-monitor-up; }
+    Mod+Ctrl+Alt+Shift+Right { move-column-to-monitor-right; }
+
+    // ── Workspace Reorder & Scroll ──────────────────────────────────────────
+    Mod+Page_Down      { focus-workspace-down; }
+    Mod+Page_Up        { focus-workspace-up; }
+    Mod+Ctrl+Page_Down { move-column-to-workspace-down; }
+    Mod+Ctrl+Page_Up   { move-column-to-workspace-up; }
+    Mod+Shift+Page_Down { move-workspace-down; }
+    Mod+Shift+Page_Up   { move-workspace-up; }
+
+    Mod+WheelScrollDown      cooldown-ms=100 { focus-column-right; }
+    Mod+WheelScrollUp        cooldown-ms=100 { focus-column-left; }
+    Mod+Ctrl+WheelScrollDown cooldown-ms=100 { focus-workspace-down; }
+    Mod+Ctrl+WheelScrollUp   cooldown-ms=100 { focus-workspace-up; }
+    Mod+WheelScrollRight     { focus-column-right; }
+    Mod+WheelScrollLeft      { focus-column-left; }
+    Mod+Ctrl+WheelScrollRight { move-column-right; }
+    Mod+Ctrl+WheelScrollLeft  { move-column-left; }
+
+    // ── Screencast Dynamic Cast ─────────────────────────────────────────────
+    Super+Alt+Shift+M { set-dynamic-cast-monitor; }
+    Super+Alt+Shift+W { set-dynamic-cast-window; }
+    Super+Alt+Shift+C { clear-dynamic-cast-target; }
+
+    // ── Escape Hatches & Session ────────────────────────────────────────────
+    Mod+Escape allow-inhibiting=false { toggle-keyboard-shortcuts-inhibit; }
+    Ctrl+Alt+Tab       { focus-panel-next; }
+    Ctrl+Alt+Shift+Tab { focus-panel-previous; }
+    Ctrl+Alt+Delete    { quit; }
+}
+
+recent-windows {
+    binds {
+        Mod+Tab { next-window; }
+        Mod+Shift+Tab { previous-window; }
+        Mod+grave { next-window filter="app-id"; }
+        Mod+Shift+grave { previous-window filter="app-id"; }
+        Alt+Tab { next-window; }
+        Alt+Shift+Tab { previous-window; }
+    }
+}
+
+// Allow direct scanout on Intel UHD 630 (i915). Re-enable disable-direct-scanout
+// only if driving eDP-1 from the AMD Radeon Pro 5300M (DCN 2.0) and sync glitches appear.
+debug {
+    // disable-direct-scanout
+    // Uncomment if tearing/flicker appears near the mouse cursor:
+    // disable-cursor-plane
+}
+
+// Native multi-touch gestures (3-finger swipe L/R = columns, U/D = workspaces, 4-finger U/D = Overview).
+gestures {
+    dnd-edge-view-scroll {
+        trigger-width 30
+        delay-ms 100
+        max-speed 1500
+    }
+    dnd-edge-workspace-switch {
+        trigger-height 50
+        delay-ms 100
+        max-speed 1500
+    }
+    hot-corners {
+        off
+    }
+}
+
+// Seamless workspace transitions & overview (removes the thick bar between workspaces).
+overview {
+    zoom 0.5
+    workspace-shadow {
+        off
+    }
+}
+
+layer-rule {
+    match namespace="^quickshell$"
+    place-within-backdrop true
+}
+
+// DMS Include Configs (animations customized directly above to avoid duplicate block).
+include "dms/wpblur.kdl"
+include "dms/binds.kdl"
+include "dms/vibe.kdl"

@@ -1,0 +1,11 @@
+{
+    "id": "lumaMediaVibe",
+    "name": "Luma Media & Vibe",
+    "description": "Unified MPRIS media player, live FFT visualizer, and Niri Vibe Engine control center",
+    "version": "2.0.0",
+    "license": "MIT",
+    "author": "luma",
+    "icon": "graphic_eq",
+    "component": "./LumaMediaVibeWidget.qml",
+    "requires_dms": ">=2.0.0"
+}

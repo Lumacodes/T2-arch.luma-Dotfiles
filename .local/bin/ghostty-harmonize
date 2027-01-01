@@ -1,0 +1,458 @@
+#!/usr/bin/env python3
+"""
+Level-100000 OKLCH wallpaper-to-Ghostty theme synthesizer.
+
+Extracts the wallpaper's true hero + secondary chromatic accents directly from
+image pixels (never Material You's bleached neutral gray), anchors a deep
+smoked-obsidian canvas that eliminates milky/whitish overlays, and synthesizes
+a gamut-mapped perceptual OKLCH ANSI 0-15 palette with guaranteed readability.
+"""
+import colorsys
+import json
+import math
+import os
+import signal
+import subprocess
+import sys
+import tempfile
+
+SEED_PATH = os.path.expanduser("~/.cache/dms/ghostty-seed.json")
+SESSION_PATH = os.path.expanduser("~/.local/state/dms/session.json")
+DMS_COLORS_PATH = os.path.expanduser("~/.local/state/dms/dms-colors.json")
+OUT_PATH = os.path.expanduser("~/.config/ghostty/themes/dankcolors")
+
+
+# ── sRGB <-> Linear <-> OKLab <-> OKLCH ────────────────────────────────────────
+def srgb_to_linear(c: float) -> float:
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def linear_to_srgb(c: float) -> float:
+    c = max(0.0, min(1.0, c))
+    return 12.92 * c if c <= 0.0031308 else 1.055 * (c ** (1.0 / 2.4)) - 0.055
+
+
+def hex_to_srgb(h: str) -> tuple[float, float, float]:
+    h = (h or "").strip().lstrip("#")
+    if len(h) != 6:
+        return (0.5, 0.5, 0.55)
+    return (int(h[0:2], 16) / 255.0, int(h[2:4], 16) / 255.0, int(h[4:6], 16) / 255.0)
+
+
+def srgb_to_hex(rgb: tuple[float, float, float]) -> str:
+    return "#{:02x}{:02x}{:02x}".format(
+        max(0, min(255, int(round(rgb[0] * 255.0)))),
+        max(0, min(255, int(round(rgb[1] * 255.0)))),
+        max(0, min(255, int(round(rgb[2] * 255.0)))),
+    )
+
+
+def linear_to_oklab(r: float, g: float, b: float) -> tuple[float, float, float]:
+    l = 0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b
+    m = 0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b
+    s = 0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b
+    l_, m_, s_ = l ** (1 / 3), m ** (1 / 3), s ** (1 / 3)
+    return (
+        0.2104542553 * l_ + 0.7936177850 * m_ - 0.0040720468 * s_,
+        1.9779984951 * l_ - 2.4285922050 * m_ + 0.4505937099 * s_,
+        0.0259040371 * l_ + 0.7827717662 * m_ - 0.8086757660 * s_,
+    )
+
+
+def oklab_to_linear(L: float, a: float, b: float) -> tuple[float, float, float]:
+    l_ = L + 0.3963377774 * a + 0.2158037573 * b
+    m_ = L - 0.1055613458 * a - 0.0638541728 * b
+    s_ = L - 0.0894841775 * a - 1.2914855480 * b
+    l, m, s = l_ ** 3, m_ ** 3, s_ ** 3
+    return (
+        +4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+        -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+        -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s,
+    )
+
+
+def hex_to_oklch(h: str) -> tuple[float, float, float]:
+    r, g, b = (srgb_to_linear(v) for v in hex_to_srgb(h))
+    L, a, bb = linear_to_oklab(r, g, b)
+    C = math.hypot(a, bb)
+    H = (math.degrees(math.atan2(bb, a)) + 360.0) % 360.0
+    return L, C, H
+
+
+def in_srgb_gamut(rgb: tuple[float, float, float]) -> bool:
+    return all(-0.0005 <= v <= 1.0005 for v in rgb)
+
+
+def oklch_to_hex(L: float, C: float, H_deg: float) -> str:
+    """Gamut-safe OKLCH -> sRGB hex using binary-search chroma reduction."""
+    h_rad = math.radians(H_deg % 360.0)
+    cos_h, sin_h = math.cos(h_rad), math.sin(h_rad)
+    rgb = oklab_to_linear(L, C * cos_h, C * sin_h)
+    if not in_srgb_gamut(rgb):
+        lo, hi = 0.0, C
+        for _ in range(14):
+            mid = (lo + hi) * 0.5
+            cand = oklab_to_linear(L, mid * cos_h, mid * sin_h)
+            if in_srgb_gamut(cand):
+                lo = mid
+            else:
+                hi = mid
+        rgb = oklab_to_linear(L, lo * cos_h, lo * sin_h)
+    return srgb_to_hex(tuple(linear_to_srgb(v) for v in rgb))
+
+
+def clamp(v: float, lo: float, hi: float) -> float:
+    return max(lo, min(hi, v))
+
+
+def blend_hue(base_deg: float, target_deg: float, strength: float, max_shift: float) -> float:
+    delta = ((target_deg - base_deg + 540.0) % 360.0) - 180.0
+    shift = clamp(delta * strength, -max_shift, max_shift)
+    return (base_deg + shift) % 360.0
+
+
+def circular_mean(angles_weights: list[tuple[float, float]]) -> float:
+    sx = sum(math.cos(math.radians(a)) * w for a, w in angles_weights)
+    sy = sum(math.sin(math.radians(a)) * w for a, w in angles_weights)
+    if sx == 0.0 and sy == 0.0:
+        return 0.0
+    return (math.degrees(math.atan2(sy, sx)) + 360.0) % 360.0
+
+
+# ── Wallpaper Pixel Analysis ───────────────────────────────────────────────────
+def extract_wallpaper_dna(image_path: str) -> dict | None:
+    if not image_path or not os.path.isfile(image_path):
+        return None
+    try:
+        from PIL import Image
+    except ImportError:
+        return None
+
+    try:
+        img = Image.open(image_path).convert("RGB")
+        img.thumbnail((160, 160))
+        pixels = list(img.get_flattened_data() if hasattr(img, "get_flattened_data") else img.getdata())
+    except Exception:
+        return None
+
+    buckets: list[list[tuple[float, float, float]]] = [[] for _ in range(36)]
+    dark_samples: list[tuple[float, float, float]] = []
+
+    for ri, gi, bi in pixels:
+        r, g, b = ri / 255.0, gi / 255.0, bi / 255.0
+        h, s, v = colorsys.rgb_to_hsv(r, g, b)
+        if v < 0.24:
+            dark_samples.append((r, g, b))
+        # Keep genuine chromatic pixels; skip flat blacks, grays, and blown whites
+        if v < 0.16 or (v > 0.96 and s < 0.20) or s < 0.18:
+            continue
+        hue_deg = h * 360.0
+        idx = int(hue_deg // 10.0) % 36
+        buckets[idx].append((hue_deg, s, v))
+
+    # Score buckets by saturation vibrancy * brightness * log-dampened frequency
+    scores = []
+    for idx, items in enumerate(buckets):
+        if not items:
+            continue
+        w_sum = sum((s ** 1.45) * (v ** 0.85) for _, s, v in items)
+        score = w_sum * (len(items) ** -0.15) * math.sqrt(len(items))
+        h_mean = circular_mean([(h, s * v) for h, s, v in items])
+        s_mean = sum(s for _, s, _ in items) / len(items)
+        v_mean = sum(v for _, _, v in items) / len(items)
+        scores.append((score, h_mean, s_mean, v_mean, len(items)))
+
+    scores.sort(reverse=True)
+    if not scores:
+        return None
+
+    # Hero accent in OKLCH
+    _, h_deg, s_avg, v_avg, _ = scores[0]
+    hero_rgb = colorsys.hsv_to_rgb(h_deg / 360.0, s_avg, max(0.55, v_avg))
+    _, hero_c, hero_h = hex_to_oklch(srgb_to_hex(hero_rgb))
+
+    # Secondary accent at least 55° away from hero
+    sec_h = (hero_h + 180.0) % 360.0
+    for _, sh_deg, ss_avg, sv_avg, _ in scores[1:]:
+        sr = colorsys.hsv_to_rgb(sh_deg / 360.0, ss_avg, max(0.5, sv_avg))
+        _, _, cand_h = hex_to_oklch(srgb_to_hex(sr))
+        dist = abs(((cand_h - hero_h + 540.0) % 360.0) - 180.0)
+        if dist >= 55.0:
+            sec_h = cand_h
+            break
+
+    # Dark backdrop hue from actual darkest shadow pixels
+    bg_h = hero_h
+    bg_c = 0.010
+    if dark_samples:
+        avg_r = sum(x[0] for x in dark_samples) / len(dark_samples)
+        avg_g = sum(x[1] for x in dark_samples) / len(dark_samples)
+        avg_b = sum(x[2] for x in dark_samples) / len(dark_samples)
+        _, dc, dh = hex_to_oklch(srgb_to_hex((avg_r, avg_g, avg_b)))
+        bg_h = dh if dc > 0.008 else hero_h
+        bg_c = clamp(dc * 0.55, 0.008, 0.016)
+
+    return {
+        "hero_h": hero_h,
+        "hero_c": hero_c,
+        "sec_h": sec_h,
+        "bg_h": bg_h,
+        "bg_c": bg_c,
+        "vibrancy": clamp(hero_c / 0.22, 0.45, 1.0),
+    }
+
+
+def get_active_wallpaper() -> str | None:
+    if len(sys.argv) > 1 and os.path.isfile(sys.argv[1]) and not sys.argv[1].endswith(".json"):
+        return sys.argv[1]
+    if os.path.isfile(SESSION_PATH):
+        try:
+            with open(SESSION_PATH, "r", encoding="utf-8") as f:
+                s = json.load(f)
+            wp = s.get("wallpaperPath")
+            if wp and os.path.isfile(wp):
+                return wp
+        except Exception:
+            pass
+    return None
+
+
+def fallback_dna() -> dict:
+    primary = "#c27c5c"
+    bg = "#0a0a0c"
+    for p in (sys.argv[1] if len(sys.argv) > 1 and sys.argv[1].endswith(".json") else "", SEED_PATH, DMS_COLORS_PATH):
+        if p and os.path.isfile(p):
+            try:
+                with open(p, "r", encoding="utf-8") as f:
+                    d = json.load(f)
+                if "colors" in d:
+                    dark = (d.get("colors") or {}).get("dark") or {}
+                    primary = dark.get("primary", primary)
+                    bg = dark.get("background", bg)
+                else:
+                    primary = d.get("primary", primary)
+                    bg = d.get("background", bg)
+                break
+            except Exception:
+                pass
+    _, pc, ph = hex_to_oklch(primary)
+    _, bc, bh = hex_to_oklch(bg)
+    return {
+        "hero_h": ph,
+        "hero_c": pc,
+        "sec_h": (ph + 185.0) % 360.0,
+        "bg_h": bh if bc > 0.008 else ph,
+        "bg_c": clamp(bc * 0.6, 0.008, 0.016),
+        "vibrancy": clamp(pc / 0.20, 0.45, 0.95),
+    }
+
+
+def build_palette(dna: dict) -> dict:
+    hero_h = dna["hero_h"]
+    hero_c = dna["hero_c"]
+    sec_h = dna["sec_h"]
+    bg_h = dna["bg_h"]
+    bg_c = dna["bg_c"]
+    vib = dna["vibrancy"]
+
+    # Rich velvet-tinted dark glass canvas (colorful depth, never flat black)
+    bg = oklch_to_hex(0.178, clamp(bg_c * 1.55, 0.014, 0.026), bg_h)
+    fg = oklch_to_hex(0.915, 0.014, hero_h)
+    cursor = oklch_to_hex(0.790, clamp(hero_c * 0.95, 0.13, 0.19), hero_h)
+    sel_bg = oklch_to_hex(0.325, clamp(hero_c * 0.45, 0.045, 0.088), hero_h)
+    sel_fg = oklch_to_hex(0.960, 0.010, hero_h)
+
+    # Neutrals with guaranteed readable color8 (comments / autosuggestions)
+    c0 = oklch_to_hex(0.230, clamp(bg_c * 1.5, 0.014, 0.026), bg_h)
+    c7 = oklch_to_hex(0.855, 0.016, hero_h)
+    c8 = oklch_to_hex(0.525, clamp(bg_c * 1.8, 0.018, 0.032), bg_h)
+    c15 = oklch_to_hex(0.960, 0.009, hero_h)
+
+    # Hue-anchored OKLCH semantic colors (vibrant, riced, balanced)
+    chroma_base = 0.112 + vib * 0.052
+    anchors = {
+        1: (25.0,  hero_h, 0.14, 10.0, 0.015, 0.00),  # vermilion-coral red
+        2: (148.0, hero_h, 0.10, 12.0, -0.010, 0.01), # sage-emerald green
+        3: (80.0,  hero_h, 0.10,  8.0,  0.005, 0.04), # warm honey-amber
+        4: (252.0, sec_h,  0.14, 14.0,  0.000, 0.00), # crisp steel-cobalt
+        5: (322.0, hero_h, 0.14, 14.0, -0.005, 0.01), # velvet rose-violet
+        6: (202.0, sec_h,  0.14, 14.0, -0.010, 0.01), # mist teal-cyan
+    }
+
+    palette = {0: c0, 7: c7, 8: c8, 15: c15}
+    for idx, (base_h, pull_h, strength, max_shift, dc, dl) in anchors.items():
+        h = blend_hue(base_h, pull_h, strength=strength, max_shift=max_shift)
+        c_norm = clamp(chroma_base + dc, 0.088, 0.165)
+        l_norm = clamp(0.71 + dl, 0.67, 0.77)
+        c_brt = clamp(c_norm + 0.018, 0.10, 0.18)
+        l_brt = clamp(l_norm + 0.09, 0.76, 0.86)
+        palette[idx] = oklch_to_hex(l_norm, c_norm, h)
+        palette[idx + 8] = oklch_to_hex(l_brt, c_brt, h)
+
+    return {
+        "background": bg,
+        "foreground": fg,
+        "cursor-color": cursor,
+        "selection-background": sel_bg,
+        "selection-foreground": sel_fg,
+        "palette": palette,
+    }
+
+
+def write_theme(theme: dict, out_path: str = OUT_PATH) -> None:
+    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    lines = [
+        "# Auto-generated by ghostty-harmonize (OKLCH wallpaper-pixel smoked obsidian)",
+        f"background = {theme['background']}",
+        f"foreground = {theme['foreground']}",
+        f"cursor-color = {theme['cursor-color']}",
+        f"selection-background = {theme['selection-background']}",
+        f"selection-foreground = {theme['selection-foreground']}",
+        "",
+    ]
+    for i in range(16):
+        lines.append(f"palette = {i}={theme['palette'][i]}")
+    content = "\n".join(lines) + "\n"
+
+    fd, tmp = tempfile.mkstemp(prefix=".dankcolors.", dir=os.path.dirname(out_path))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(content)
+        os.replace(tmp, out_path)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+
+
+FZF_PATH = os.path.expanduser("~/.cache/dms/fzf-theme.sh")
+DELTA_PATH = os.path.expanduser("~/.cache/dms/delta-theme.gitconfig")
+STARSHIP_PATH = os.path.expanduser("~/.config/starship.toml")
+
+
+def atomic_write(path: str, content: str) -> None:
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=".luma-sync.", dir=os.path.dirname(path))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(content)
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+
+def write_ecosystem_themes(theme: dict) -> None:
+    bg = theme["background"]
+    fg = theme["foreground"]
+    accent = theme["cursor-color"]
+    sel_bg = theme["selection-background"]
+    pal = theme["palette"]
+
+    # fzf colors
+    fzf = (
+        "# Auto-generated by ghostty-harmonize\n"
+        f"export FZF_DEFAULT_OPTS=\"\"--color=bg+:{sel_bg},bg:{bg},spinner:{pal[6]},hl:{accent},"
+        f"fg:{fg},header:{pal[8]},info:{pal[3]},pointer:{accent},"
+        f"marker:{pal[2]},fg+:{fg},prompt:{accent},hl+:{pal[12]},"
+        f"border:{pal[8]} --border=rounded --prompt='› ' --pointer='▸ ' --marker='• '\"\n"
+    ).replace("\"\"", "\"")
+    atomic_write(FZF_PATH, fzf)
+
+    # delta git diff theme
+    delta = (
+        "# Auto-generated by ghostty-harmonize\n"
+        "[delta]\n"
+        "  dark = true\n"
+        "  navigate = true\n"
+        "  side-by-side = false\n"
+        "  line-numbers = true\n"
+        f"  file-style = bold {accent}\n"
+        f"  file-decoration-style = {pal[8]} ul\n"
+        f"  hunk-header-style = italic {pal[6]}\n"
+        f"  hunk-header-decoration-style = {pal[8]} box\n"
+        f"  line-numbers-zero-style = {pal[8]}\n"
+        f"  line-numbers-minus-style = {pal[1]}\n"
+        f"  line-numbers-plus-style = {pal[2]}\n"
+        f"  minus-style = syntax {pal[0]}\n"
+        f"  plus-style = syntax {sel_bg}\n"
+    )
+    atomic_write(DELTA_PATH, delta)
+
+    # Minimal, wallpaper-matched Starship prompt
+    starship = (
+        "# Auto-generated by ghostty-harmonize\n"
+        "add_newline = true\n"
+        f"format = \"$directory$git_branch$git_status$python$nodejs$rust$cmd_duration\\n$character\"\n\n"
+        "[directory]\n"
+        f"style = \"bold {accent}\"\n"
+        "truncation_length = 3\n"
+        "truncation_symbol = \"…/\"\n\n"
+        "[git_branch]\n"
+        f"symbol = \" \"\n"
+        f"style = \"bold {pal[6]}\"\n"
+        "format = \"[$symbol$branch]($style) \"\n\n"
+        "[git_status]\n"
+        f"style = \"{pal[3]}\"\n"
+        "format = \"([$all_status$ahead_behind]($style) )\"\n\n"
+        "[cmd_duration]\n"
+        "min_time = 2000\n"
+        f"style = \"{pal[8]}\"\n"
+        "format = \"· [$duration]($style)\"\n\n"
+        "[character]\n"
+        f"success_symbol = \"[›](bold {pal[2]})\"\n"
+        f"error_symbol = \"[›](bold {pal[1]})\"\n"
+    )
+    atomic_write(STARSHIP_PATH, starship)
+
+
+def reload_neovim() -> None:
+    import glob
+    uid = os.getuid()
+    runtime = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{uid}"
+    for sock in glob.glob(os.path.join(runtime, "nvim.*.0")):
+        try:
+            subprocess.Popen(
+                ["nvim", "--server", sock, "--remote-expr", "execute('lua if _G.LumaReloadColors then _G.LumaReloadColors() end')"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        except OSError:
+            pass
+
+
+def reload_ghostty() -> None:
+    try:
+        out = subprocess.check_output(["pgrep", "-x", "ghostty"], text=True)
+        for line in out.strip().splitlines():
+            try:
+                os.kill(int(line), signal.SIGUSR2)
+            except OSError:
+                pass
+    except Exception:
+        pass
+
+
+def main() -> None:
+    if "--preview" in sys.argv:
+        wp = sys.argv[sys.argv.index("--preview") + 1]
+        dna = extract_wallpaper_dna(wp) or fallback_dna()
+        theme = build_palette(dna)
+        print(f"Wallpaper: {os.path.basename(wp)}  hero={dna['hero_h']:.1f}° C={dna['hero_c']:.3f}  sec={dna['sec_h']:.1f}°  bg_h={dna['bg_h']:.1f}°")
+        print(f"  bg={theme['background']} fg={theme['foreground']} cursor={theme['cursor-color']} sel={theme['selection-background']}")
+        print("  norm:", " ".join(f"{i}:{theme['palette'][i]}" for i in range(1, 7)), f"8:{theme['palette'][8]}")
+        return
+
+    wp = get_active_wallpaper()
+    dna = extract_wallpaper_dna(wp) if wp else None
+    if dna is None:
+        dna = fallback_dna()
+    theme = build_palette(dna)
+    write_theme(theme)
+    write_ecosystem_themes(theme)
+    reload_ghostty()
+    reload_neovim()
+
+
+if __name__ == "__main__":
+    main()

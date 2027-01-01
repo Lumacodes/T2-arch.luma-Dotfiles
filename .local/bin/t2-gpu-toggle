@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# Toggle T2 MacBook Pro between ECO (cool) and PERF (dGPU) modes.
+#   eco  -> AMD DPM low, runtime PM auto, RAPL 35W/60W, clears dGPU offload, power-saver/balanced
+#   perf -> AMD DPM high, runtime PM on,  RAPL 45W/75W, exports dGPU offload, performance
+
+set -euo pipefail
+
+DEV="/sys/bus/pci/devices/0000:03:00.0"
+DPM="$DEV/power_dpm_force_performance_level"
+PWR_CTRL="$DEV/power/control"
+RAPL="/sys/class/powercap/intel-rapl:0"
+ENV_DIR="$HOME/.config/environment.d"
+ENV_FILE="$ENV_DIR/90-t2-gpu.conf"
+HELPER="/usr/local/bin/t2-thermal-mode"
+
+if [[ ! -e "$DPM" ]]; then
+    notify-send -u critical "T2 Thermal/GPU Toggle" "AMD DPM control not found:\n$DPM" 2>/dev/null || true
+    exit 1
+fi
+
+cur_dpm=$(cat "$DPM")
+arg="${1:-}"
+if [[ "$arg" == "dgpu" || "$arg" == "perf" ]]; then
+    target="perf"
+elif [[ "$arg" == "igpu" || "$arg" == "eco" ]]; then
+    target="eco"
+elif [[ "$cur_dpm" == "high" || -f "$ENV_FILE" ]]; then
+    target="eco"
+else
+    target="perf"
+fi
+
+# Detect whether the AMD dGPU currently drives the internal panel (eDP-1).
+# Setting DPM "low" on the ACTIVE display GPU starves 3072x1920@60Hz to 300MHz (99% busy jitter).
+amd_drives_edp() {
+    compgen -G "$DEV/drm/card*/card*-eDP-1" >/dev/null
+}
+
+# 1. Apply kernel GPU + RAPL limits (passwordless via /usr/local/bin/t2-thermal-mode if installed)
+if [[ "$target" == "eco" ]] && amd_drives_edp; then
+    # Pre-reboot / dGPU-primary fallback: avoid 300MHz stutter until reboot onto i915.
+    if [[ -w "$DPM" ]]; then
+        echo auto > "$DPM"
+    else
+        pkexec sh -c "echo auto > '$DPM'" || true
+    fi
+elif [[ -x "$HELPER" ]] && sudo -n "$HELPER" "$target" 2>/dev/null; then
+    :
+elif [[ "$target" == "perf" ]]; then
+    if [[ -w "$DPM" && -w "$PWR_CTRL" ]]; then
+        echo high > "$DPM"
+        echo on > "$PWR_CTRL"
+        [[ -w "$RAPL/constraint_0_power_limit_uw" ]] && echo 45000000 > "$RAPL/constraint_0_power_limit_uw" || true
+        [[ -w "$RAPL/constraint_1_power_limit_uw" ]] && echo 75000000 > "$RAPL/constraint_1_power_limit_uw" || true
+    else
+        pkexec sh -c "echo high > '$DPM' && echo on > '$PWR_CTRL' && ( [ -w '$RAPL/constraint_0_power_limit_uw' ] && echo 45000000 > '$RAPL/constraint_0_power_limit_uw' || true ) && ( [ -w '$RAPL/constraint_1_power_limit_uw' ] && echo 75000000 > '$RAPL/constraint_1_power_limit_uw' || true )" || {
+            notify-send -u normal "T2 Thermal/GPU Toggle" "Cancelled." 2>/dev/null || true
+            exit 1
+        }
+    fi
+else
+    if [[ -w "$DPM" && -w "$PWR_CTRL" ]]; then
+        echo low > "$DPM"
+        echo auto > "$PWR_CTRL"
+        [[ -w "$RAPL/constraint_0_power_limit_uw" ]] && echo 35000000 > "$RAPL/constraint_0_power_limit_uw" || true
+        [[ -w "$RAPL/constraint_1_power_limit_uw" ]] && echo 60000000 > "$RAPL/constraint_1_power_limit_uw" || true
+    else
+        pkexec sh -c "echo low > '$DPM' && echo auto > '$PWR_CTRL' && ( [ -w '$RAPL/constraint_0_power_limit_uw' ] && echo 35000000 > '$RAPL/constraint_0_power_limit_uw' || true ) && ( [ -w '$RAPL/constraint_1_power_limit_uw' ] && echo 60000000 > '$RAPL/constraint_1_power_limit_uw' || true )" || {
+            notify-send -u normal "T2 Thermal/GPU Toggle" "Cancelled." 2>/dev/null || true
+            exit 1
+        }
+    fi
+fi
+
+# 2. Switch power profile + GPU routing env
+mkdir -p "$ENV_DIR"
+if [[ "$target" == "perf" ]]; then
+    command -v powerprofilesctl >/dev/null 2>&1 && powerprofilesctl set performance 2>/dev/null || true
+    cat > "$ENV_FILE" <<'EOF'
+DRI_PRIME=pci-0000_03_00_0
+MESA_VK_DEVICE_SELECT=1002:7340!
+VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/radeon_icd.json
+EOF
+    systemctl --user set-environment \
+        DRI_PRIME=pci-0000_03_00_0 \
+        MESA_VK_DEVICE_SELECT='1002:7340!' \
+        VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/radeon_icd.json 2>/dev/null || true
+    dbus-update-activation-environment --systemd \
+        DRI_PRIME=pci-0000_03_00_0 \
+        MESA_VK_DEVICE_SELECT='1002:7340!' \
+        VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/radeon_icd.json 2>/dev/null || true
+    title="PERF / dGPU ON"
+    msg="AMD DPM high · RAPL 45W/75W · performance profile"
+else
+    bat_stat=$(cat /sys/class/power_supply/macsmc-battery/status 2>/dev/null || echo Unknown)
+    if [[ "$bat_stat" == "Discharging" ]]; then
+        command -v powerprofilesctl >/dev/null 2>&1 && powerprofilesctl set power-saver 2>/dev/null || true
+    else
+        command -v powerprofilesctl >/dev/null 2>&1 && powerprofilesctl set balanced 2>/dev/null || true
+    fi
+    rm -f "$ENV_FILE"
+    systemctl --user unset-environment DRI_PRIME MESA_VK_DEVICE_SELECT VK_ICD_FILENAMES 2>/dev/null || true
+    title="ECO / COOL MODE"
+    msg="AMD DPM low · RAPL 35W/60W · Intel iGPU routing"
+fi
+
+pkill -RTMIN+9 waybar 2>/dev/null || true
+notify-send -u normal "$title" "$msg" 2>/dev/null || true
+printf '%s — %s\n' "$title" "$msg"

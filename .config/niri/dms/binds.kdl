@@ -1,0 +1,3 @@
+binds {
+    Mod+Return cooldown-ms=100 hotkey-overlay-title="Terminal" { spawn "sh" "-c" "ghostty"; }
+}

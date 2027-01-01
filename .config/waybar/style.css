@@ -1,0 +1,94 @@
+/* Minimal Mac-sharp Waybar theme matched to DMS/Matugen dankcolors */
+* {
+    font-family: "IBM Plex Mono", "Noto Sans Mono", monospace;
+    font-size: 12px;
+    border: none;
+    border-radius: 0;
+    min-height: 0;
+}
+
+window#waybar {
+    background: rgba(11, 15, 12, 0.80);
+    color: #e9f3ea;
+    border: 1px solid rgba(174, 206, 184, 0.22);
+    border-radius: 10px;
+}
+
+#workspaces,
+#window,
+#clock,
+#custom-gpu,
+#pulseaudio,
+#network,
+#battery,
+#tray {
+    padding: 0 10px;
+    margin: 4px 0;
+    border-radius: 6px;
+}
+
+#workspaces button {
+    padding: 0 7px;
+    color: #6e7870;
+    border-radius: 6px;
+}
+
+#workspaces button.active {
+    background: rgba(60, 89, 71, 0.75);
+    color: #e9f3ea;
+}
+
+#workspaces button:hover {
+    background: rgba(60, 89, 71, 0.40);
+    color: #e9f3ea;
+}
+
+#window {
+    color: #9fc3aa;
+}
+
+#clock {
+    color: #e9f3ea;
+    font-weight: 600;
+}
+
+/* T2 GPU Toggle pill */
+#custom-gpu {
+    font-weight: 600;
+    padding: 0 11px;
+    transition: background 150ms ease;
+}
+
+#custom-gpu.igpu {
+    background: rgba(60, 89, 71, 0.55);
+    color: #aeceb8;
+}
+
+#custom-gpu.dgpu {
+    background: rgba(236, 142, 106, 0.25);
+    color: #ec8e6a;
+}
+
+#custom-gpu.pending {
+    background: rgba(255, 240, 114, 0.22);
+    color: #fff072;
+}
+
+#custom-gpu:hover {
+    background: rgba(174, 206, 184, 0.25);
+}
+
+#battery.warning {
+    color: #fff072;
+}
+
+#battery.critical {
+    color: #ec8e6a;
+}
+
+tooltip {
+    background: rgba(20, 27, 23, 0.96);
+    color: #e9f3ea;
+    border: 1px solid rgba(174, 206, 184, 0.28);
+    border-radius: 8px;
+}

@@ -1,0 +1,994 @@
+#!/usr/bin/env python3
+"""
+luma-vibe — Luma Vibe Engine (Zero-Reload 60fps Overlay Edition)
+
+Pipeline:
+  1. PipeWire monitor -> CAVA TRUE MONO 16-band FFT @ 60fps (no stereo mirror bug!)
+  2. Positive spectral-flux kick/beat/drop DSP + BPM estimation
+  3. Real-time JSON stream over stdout -> standalone Quickshell GPU overlay
+     (ZERO Niri config.kdl reloads, <16ms audio-to-photon beat sync!)
+  4. Compact status.json (~15fps) -> unified DMS lumaMediaVibe bar pill + popout
+"""
+import collections
+import colorsys
+import json
+import math
+import os
+import signal
+import statistics
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+
+CFG_PATH = os.path.expanduser("~/.config/luma-vibe/config.json")
+OVERLAY_DIR = os.path.expanduser("~/.config/luma-vibe/overlay")
+STATE_DIR = os.path.expanduser("~/.cache/luma-vibe")
+PID_PATH = os.path.join(STATE_DIR, "daemon.pid")
+STATUS_PATH = os.path.join(STATE_DIR, "status.json")
+CAVA_CFG_PATH = os.path.join(STATE_DIR, "cava.conf")
+VIBE_KDL_PATH = os.path.expanduser("~/.config/niri/dms/vibe.kdl")
+
+PRESETS = {
+    "wallpaper": {
+        "label": "Wallpaper",
+        "hues": (195.0, 285.0),
+        "oklch_longer": False,
+        "sat": 0.80,
+        "base_lum": 0.60,
+        "glow_alpha": 0.55,
+        "hue_drift": 22.0,
+        "speed_mul": 0.85,
+        "bass_curve": 0.88,
+        "width": 2,
+    },
+    "cyberpunk": {
+        "label": "Cyberpunk",
+        "hues": (318.0, 186.0),
+        "oklch_longer": False,
+        "sat": 0.94,
+        "base_lum": 0.62,
+        "glow_alpha": 0.62,
+        "hue_drift": 28.0,
+        "speed_mul": 1.20,
+        "bass_curve": 0.82,
+        "width": 2,
+    },
+    "aurora": {
+        "label": "Aurora",
+        "hues": (152.0, 212.0),
+        "oklch_longer": False,
+        "sat": 0.78,
+        "base_lum": 0.60,
+        "glow_alpha": 0.55,
+        "hue_drift": 32.0,
+        "speed_mul": 0.78,
+        "bass_curve": 1.05,
+        "width": 2,
+    },
+    "rainbow": {
+        "label": "Rainbow Flow",
+        "hues": (0.0, 174.0),
+        "oklch_longer": True,
+        "sat": 0.88,
+        "base_lum": 0.62,
+        "glow_alpha": 0.58,
+        "hue_drift": 40.0,
+        "speed_mul": 1.05,
+        "bass_curve": 0.88,
+        "width": 2,
+    },
+    "neon_purple": {
+        "label": "Neon Purple",
+        "hues": (268.0, 314.0),
+        "oklch_longer": False,
+        "sat": 0.90,
+        "base_lum": 0.62,
+        "glow_alpha": 0.62,
+        "hue_drift": 22.0,
+        "speed_mul": 0.95,
+        "bass_curve": 0.85,
+        "width": 2,
+    },
+    "synthwave": {
+        "label": "Synthwave",
+        "hues": (22.0, 304.0),
+        "oklch_longer": False,
+        "sat": 0.92,
+        "base_lum": 0.62,
+        "glow_alpha": 0.60,
+        "hue_drift": 24.0,
+        "speed_mul": 1.05,
+        "bass_curve": 0.86,
+        "width": 2,
+    },
+    "minimal": {
+        "label": "Minimal RGB",
+        "hues": (196.0, 276.0),
+        "oklch_longer": False,
+        "sat": 0.52,
+        "base_lum": 0.56,
+        "glow_alpha": 0.30,
+        "hue_drift": 14.0,
+        "speed_mul": 0.58,
+        "bass_curve": 1.15,
+        "width": 1,
+    },
+}
+
+GLOW_STYLES = {
+    "crisp": {"core_mul": 0.90, "wash_mul": 0.14, "core_blur": 8, "wash_blur": 18, "crest": 0.10},
+    "aura":  {"core_mul": 1.05, "wash_mul": 0.56, "core_blur": 11, "wash_blur": 28, "crest": 0.18},
+    "stage": {"core_mul": 1.25, "wash_mul": 0.92, "core_blur": 14, "wash_blur": 42, "crest": 0.26},
+}
+
+DEFAULT_CFG = {
+    "enabled": False,
+    "audio_reactive": True,
+    "preset": "cyberpunk",
+    "speed": 1.0,
+    "smoothness": 0.55,
+    "glow": 0.85,
+    "glow_style": "aura",
+    "saturation": 1.0,
+    "sensitivity": 1.10,
+    "bass_sensitivity": 1.25,
+    "beat_reactivity": 1.15,
+    "border_width": 2,
+    "border_opacity": 0.90,
+    "focused_intensity": 1.0,
+    "unfocused_intensity": 0.36,
+}
+
+
+def clamp(v: float, lo: float, hi: float) -> float:
+    return max(lo, min(hi, v))
+
+
+def atomic_write(path: str, content: str) -> None:
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=".vibe.", dir=os.path.dirname(path))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(content)
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+
+def load_cfg() -> dict:
+    cfg = dict(DEFAULT_CFG)
+    if os.path.isfile(CFG_PATH):
+        try:
+            raw = json.load(open(CFG_PATH, "r", encoding="utf-8"))
+            if isinstance(raw, dict):
+                cfg.update(raw)
+        except Exception:
+            pass
+    if cfg.get("preset") not in PRESETS:
+        cfg["preset"] = "cyberpunk"
+    return cfg
+
+
+def save_cfg(cfg: dict) -> None:
+    atomic_write(CFG_PATH, json.dumps(cfg, indent=2) + "\n")
+
+
+def read_wallpaper_hues() -> tuple[float, float]:
+    dc = os.path.expanduser("~/.config/ghostty/themes/dankcolors")
+    c_hex, p_hex = "#86c9da", "#bb8edc"
+    if os.path.isfile(dc):
+        for line in open(dc, encoding="utf-8"):
+            if line.startswith("cursor-color ="):
+                c_hex = line.split("=", 1)[1].strip().lstrip("#")
+            elif line.startswith("palette = 5="):
+                p_hex = line.split("=", 2)[2].strip().lstrip("#")
+
+    def to_h(hx):
+        if len(hx) != 6:
+            return 200.0
+        r, g, b = int(hx[0:2], 16) / 255.0, int(hx[2:4], 16) / 255.0, int(hx[4:6], 16) / 255.0
+        return colorsys.rgb_to_hls(r, g, b)[0] * 360.0
+
+    return to_h(c_hex), to_h(p_hex)
+
+
+def hsl_hex(hue_deg: float, sat: float, lum: float) -> str:
+    h = (hue_deg % 360.0) / 360.0
+    r, g, b = colorsys.hls_to_rgb(h, clamp(lum, 0.0, 1.0), clamp(sat, 0.0, 1.0))
+    return f"#{int(r*255):02x}{int(g*255):02x}{int(b*255):02x}"
+
+
+def get_running_pid() -> int | None:
+    if not os.path.isfile(PID_PATH):
+        return None
+    try:
+        pid = int(open(PID_PATH).read().strip())
+        os.kill(pid, 0)
+        return pid
+    except Exception:
+        return None
+
+
+def write_vibe_kdl(vibe_on: bool) -> None:
+    """Write vibe.kdl ONLY on ON/OFF toggle (zero reloads during music playback!).
+    When ON, make Niri's pale native border transparent so the 60fps RGB overlay
+    is completely clean with zero white hairline and zero window resize jump."""
+    if vibe_on:
+        new_text = (
+            "// Vibe Mode ON — hide native pale border (keeps exact layout spacing)\n"
+            "layout {\n"
+            "    border {\n"
+            '        active-color "#00000000"\n'
+            '        inactive-color "#00000000"\n'
+            "    }\n"
+            "    focus-ring {\n"
+            "        off\n"
+            "    }\n"
+            "}\n"
+        )
+    else:
+        new_text = "// Vibe Mode OFF — original Niri theme borders restored\n"
+    try:
+        if os.path.isfile(VIBE_KDL_PATH) and open(VIBE_KDL_PATH, encoding="utf-8").read() == new_text:
+            return
+    except Exception:
+        pass
+    atomic_write(VIBE_KDL_PATH, new_text)
+    try:
+        subprocess.run(
+            ["niri", "msg", "action", "load-config-file"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=2,
+        )
+    except Exception:
+        pass
+
+
+def write_status(data: dict) -> None:
+    atomic_write(STATUS_PATH, json.dumps(data))
+
+
+def detect_monitor_source() -> str:
+    try:
+        out = subprocess.check_output(["pactl", "get-default-sink"], text=True, timeout=2).strip()
+        if out:
+            return out + ".monitor"
+    except Exception:
+        pass
+    return "auto"
+
+
+def write_cava_config(source: str) -> None:
+    """TRUE mono left-to-right (low->high) 60fps FFT, tuned for crisp EDM kick transients."""
+    cfg = f"""[general]
+bars = 16
+framerate = 60
+autosens = 1
+lower_cutoff_freq = 40
+higher_cutoff_freq = 15000
+
+[input]
+method = pipewire
+source = {source}
+
+[output]
+method = raw
+raw_target = /dev/stdout
+data_format = ascii
+ascii_max_range = 1000
+bar_delimiter = 59
+frame_delimiter = 10
+channels = mono
+mono_option = average
+
+[smoothing]
+integral = 35
+gravity = 160
+noise_reduction = 55
+monstercat = 0
+"""
+    atomic_write(CAVA_CFG_PATH, cfg)
+
+
+def idle_status(cfg: dict) -> dict:
+    return {
+        "enabled": False,
+        "playing": False,
+        "preset": cfg.get("preset", "cyberpunk"),
+        "bpm": 0,
+        "beat": False,
+        "drop": False,
+        "bass": 0.0,
+        "kick": 0.0,
+        "mid": 0.0,
+        "high": 0.0,
+        "amp": 0.0,
+        "bars": [0.0] * 16,
+        "accent": "#86c9da",
+        "accent2": "#bb8edc",
+    }
+
+
+class TrackWatcher:
+    """Non-blocking background MPRIS watcher to reset tempo analysis immediately on track change."""
+
+    def __init__(self, interval: float = 0.8):
+        self.interval = interval
+        self.track_key = ""
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._run, daemon=True)
+
+    def start(self) -> None:
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stop.set()
+
+    def _run(self) -> None:
+        while not self._stop.is_set():
+            try:
+                out = subprocess.check_output(
+                    ["playerctl", "metadata", "--format", "{{playerName}}|{{artist}}|{{title}}"],
+                    stderr=subprocess.DEVNULL,
+                    text=True,
+                    timeout=0.6,
+                ).strip()
+                if out:
+                    self.track_key = out
+            except Exception:
+                pass
+            self._stop.wait(self.interval)
+
+
+class TempoEstimator:
+    """Proven MIR tempo estimator (Ellis 2007):
+    - Multi-band log-compressed positive spectral-flux onset novelty function
+    - Uniform 50 Hz resampled onset buffer (8.0s rolling window)
+    - Adaptive local-mean whitening + harmonic-reinforced autocorrelation
+    - Log-Gaussian perceptual tempo prior (suppresses half/double-time errors)
+    - Confidence gating + rolling median lock + instant reset on track change
+    """
+
+    FS = 50.0            # Uniform onset envelope sample rate (Hz)
+    WIN_SEC = 8.0        # Rolling autocorrelation window (seconds)
+    MIN_SEC = 2.8        # Minimum audio before first tempo estimate
+    MIN_BPM = 66
+    MAX_BPM = 192
+    PRIOR_BPM = 132.0
+    PRIOR_SIGMA_OCT = 0.78
+
+    # Mono 16-band onset weights (40 Hz -> 15 kHz): kick/bass strongest, hats lightest
+    WEIGHTS = (
+        1.65, 1.55, 1.30, 1.05, 0.90,
+        0.95, 0.85, 0.80, 0.72, 0.65, 0.58,
+        0.48, 0.42, 0.36, 0.28, 0.22,
+    )
+    WEIGHT_SUM = sum(WEIGHTS)
+
+    def __init__(self) -> None:
+        self.reset()
+
+    def reset(self) -> None:
+        self._prev_log = [0.0] * 16
+        self._onset_buf: collections.deque[float] = collections.deque(maxlen=int(self.FS * self.WIN_SEC))
+        self._acc_flux = 0.0
+        self._acc_dt = 0.0
+        self._votes: collections.deque[float] = collections.deque(maxlen=7)
+        self._last_eval = 0.0
+        self._last_beat_t = 0.0
+        self.bpm = 0.0
+        self.confidence = 0.0
+        self.analyzing = True
+
+    def push_frame(self, now: float, norm16: list[float], dt: float) -> tuple[float, bool]:
+        """Feed one 16-band mono frame. Returns (instant_novelty, beat_peak_hint)."""
+        cur_log = [math.log1p(12.0 * v) for v in norm16]
+        flux = 0.0
+        for i in range(16):
+            diff = cur_log[i] - self._prev_log[i]
+            if diff > 0.0:
+                flux += self.WEIGHTS[i] * diff
+        self._prev_log = cur_log
+        flux /= self.WEIGHT_SUM
+
+        # Bin onto a uniform 50 Hz timeline (immune to frame jitter)
+        self._acc_flux += flux * dt
+        self._acc_dt += dt
+        step = 1.0 / self.FS
+        while self._acc_dt >= step:
+            val = self._acc_flux / self._acc_dt
+            self._onset_buf.append(val)
+            self._acc_dt -= step
+            self._acc_flux = val * self._acc_dt
+
+        # Run autocorrelation tempo estimation every ~0.55s once enough audio accumulated
+        min_samples = int(self.FS * self.MIN_SEC)
+        if len(self._onset_buf) >= min_samples and (now - self._last_eval) >= 0.55:
+            self._last_eval = now
+            self._estimate()
+
+        # Simple transient onset pulse (synced with adaptive novelty threshold)
+        recent = list(self._onset_buf)[-25:]
+        if len(recent) >= 6:
+            mean_r = sum(recent) / len(recent)
+            std_r = math.sqrt(sum((x - mean_r) ** 2 for x in recent) / len(recent))
+            thr = mean_r + max(0.035, std_r * 1.15)
+            is_onset = flux > thr and (now - self._last_beat_t) > 0.24
+            if is_onset:
+                self._last_beat_t = now
+            return flux, is_onset
+        return flux, False
+
+    def _acf_interp(self, sig: list[float], n: int, lag_f: float) -> float:
+        i0 = int(lag_f)
+        if i0 <= 0 or i0 + 1 >= n:
+            return 0.0
+        frac = lag_f - i0
+        end = n - i0 - 1
+        if end < 20:
+            return 0.0
+        s0 = 0.0
+        s1 = 0.0
+        for i in range(end):
+            a = sig[i]
+            s0 += a * sig[i + i0]
+            s1 += a * sig[i + i0 + 1]
+        return (s0 * (1.0 - frac) + s1 * frac) / end
+
+    def _estimate(self) -> None:
+        raw = list(self._onset_buf)
+        n = len(raw)
+        if n < int(self.FS * self.MIN_SEC):
+            return
+
+        # Adaptive local-mean whitening (half-wave rectified novelty)
+        half_win = 10  # 0.2s each side
+        whitened = [0.0] * n
+        prefix = [0.0] * (n + 1)
+        for i in range(n):
+            prefix[i + 1] = prefix[i] + raw[i]
+        for i in range(n):
+            lo = 0 if i < half_win else i - half_win
+            hi = n if i + half_win >= n else i + half_win + 1
+            local_mean = (prefix[hi] - prefix[lo]) / (hi - lo)
+            v = raw[i] - local_mean
+            if v > 0.0:
+                whitened[i] = v
+
+        mean_w = sum(whitened) / n
+        if mean_w < 1e-4:
+            self.confidence = 0.0
+            return
+        norm_w = [w - mean_w for w in whitened]
+        energy = sum(x * x for x in norm_w) / n
+        if energy < 1e-6:
+            self.confidence = 0.0
+            return
+        inv_e = 1.0 / energy
+
+        # Score candidate BPMs 66..192 with harmonic comb + Ellis log-Gaussian prior
+        scores = []
+        raw_acfs = []
+        for bpm_c in range(self.MIN_BPM, self.MAX_BPM + 1):
+            lag = (self.FS * 60.0) / bpm_c
+            r1 = self._acf_interp(norm_w, n, lag) * inv_e
+            r2 = self._acf_interp(norm_w, n, lag * 2.0) * inv_e
+            rh = self._acf_interp(norm_w, n, lag * 0.5) * inv_e
+            comb = r1 + 0.25 * max(0.0, r2) + 0.30 * max(0.0, rh)
+            oct_diff = math.log2(bpm_c / self.PRIOR_BPM)
+            prior = math.exp(-0.5 * (oct_diff / self.PRIOR_SIGMA_OCT) ** 2)
+            scores.append(comb * prior)
+            raw_acfs.append(r1)
+
+        best_idx = max(range(len(scores)), key=lambda i: scores[i])
+        best_score = scores[best_idx]
+        med = statistics.median(scores)
+        mad = statistics.median([abs(s - med) for s in scores]) + 1e-6
+        prominence = (best_score - med) / (1.4826 * mad)
+
+        # Require genuinely periodic beat structure before locking/changing BPM
+        if prominence < 1.45 or raw_acfs[best_idx] < 0.05:
+            self.confidence = clamp(prominence / 4.0, 0.0, 0.45)
+            return
+
+        # Parabolic sub-BPM interpolation around the winning peak
+        cand = float(self.MIN_BPM + best_idx)
+        if 0 < best_idx < len(scores) - 1:
+            y0, y1, y2 = scores[best_idx - 1], scores[best_idx], scores[best_idx + 1]
+            denom = (y0 - 2.0 * y1 + y2)
+            if abs(denom) > 1e-6:
+                delta = clamp(0.5 * (y0 - y2) / denom, -0.5, 0.5)
+                cand += delta
+
+        # Octave-fold candidate toward current lock if it's cleanly 2x or 0.5x
+        if self.bpm > 0:
+            if abs(cand * 2.0 - self.bpm) / self.bpm < 0.055:
+                cand *= 2.0
+            elif abs(cand * 0.5 - self.bpm) / self.bpm < 0.055:
+                cand *= 0.5
+
+        self._votes.append(cand)
+        self.confidence = clamp(prominence / 4.5, 0.0, 1.0)
+
+        # Lock quickly after 2 solid votes (initial), then use rolling median hysteresis
+        if self.bpm <= 0.0:
+            if len(self._votes) >= 2:
+                self.bpm = statistics.median(self._votes)
+                self.analyzing = False
+        else:
+            # Check cluster agreement within +-4%
+            med_v = statistics.median(self._votes)
+            agree = sum(1 for v in self._votes if abs(v - med_v) / med_v < 0.045)
+            if abs(med_v - self.bpm) <= 4.0:
+                # Smooth gentle tracking within the same tempo
+                self.bpm = self.bpm * 0.72 + med_v * 0.28
+                self.analyzing = False
+            elif agree >= 3:
+                # Clear tempo shift (e.g. tempo change mid-mix or new song)
+                self.bpm = med_v
+                self.analyzing = False
+
+
+def run_stream() -> None:
+    """Single 60fps FFT + DSP loop: streams JSON lines to overlay stdout AND updates status.json."""
+    os.makedirs(STATE_DIR, exist_ok=True)
+    running = True
+    cava_proc = None
+    watcher = TrackWatcher(interval=0.8)
+    watcher.start()
+    tempo = TempoEstimator()
+    last_track_key = ""
+
+    def _stop(_sig, _frame):
+        nonlocal running
+        running = False
+
+    signal.signal(signal.SIGTERM, _stop)
+    signal.signal(signal.SIGINT, _stop)
+    signal.signal(signal.SIGPIPE, _stop)
+
+    amp_hist: collections.deque[float] = collections.deque(maxlen=42)
+    prev_sub = 0.0
+    last_audio_t = time.monotonic()
+    silence_reset_done = False
+    last_sink_check = time.monotonic()
+    current_source = detect_monitor_source()
+    beat_env = 0.0
+    drop_env = 0.0
+    kick_env = 0.0
+    core_env = 0.0
+    wash_env = 0.0
+    phase = 0.0
+    angle = 45.0
+    last_status = 0.0
+    last_cfg_mtime = 0.0
+    cfg = load_cfg()
+    s_bass = s_mid = s_high = s_amp = 0.0
+    bars_16 = [0.0] * 16
+    cached_wp_hues = read_wallpaper_hues()
+    last_wp_check = time.monotonic()
+
+    def stop_cava():
+        nonlocal cava_proc
+        if cava_proc is not None:
+            try:
+                cava_proc.terminate()
+                cava_proc.wait(timeout=1.0)
+            except Exception:
+                try:
+                    cava_proc.kill()
+                except Exception:
+                    pass
+            cava_proc = None
+
+    def start_cava(source: str):
+        nonlocal cava_proc, current_source
+        stop_cava()
+        current_source = source
+        write_cava_config(source)
+        try:
+            cava_proc = subprocess.Popen(
+                ["cava", "-p", CAVA_CFG_PATH],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                text=True,
+                bufsize=1,
+            )
+        except Exception:
+            cava_proc = None
+
+    try:
+        if cfg.get("audio_reactive", True):
+            start_cava(current_source)
+
+        last_t = time.monotonic()
+        while running:
+            now = time.monotonic()
+
+            # Hot-reload config immediately on user tweaks
+            try:
+                mt = os.path.getmtime(CFG_PATH)
+                if mt != last_cfg_mtime:
+                    last_cfg_mtime = mt
+                    old_audio = cfg.get("audio_reactive", True)
+                    cfg = load_cfg()
+                    if not cfg.get("enabled", False):
+                        break
+                    if cfg.get("audio_reactive", True) != old_audio:
+                        if cfg.get("audio_reactive", True):
+                            start_cava(detect_monitor_source())
+                        else:
+                            stop_cava()
+            except OSError:
+                pass
+
+            # Auto-follow default audio sink changes (headphones / speakers) every 4s
+            if cfg.get("audio_reactive", True) and (now - last_sink_check) >= 4.0:
+                last_sink_check = now
+                new_src = detect_monitor_source()
+                if new_src != current_source:
+                    start_cava(new_src)
+
+            # Refresh wallpaper hues lazily every 3s
+            if cfg["preset"] == "wallpaper" and (now - last_wp_check) >= 3.0:
+                last_wp_check = now
+                cached_wp_hues = read_wallpaper_hues()
+
+            dt = clamp(now - last_t, 0.004, 0.08)
+            last_t = now
+
+            raw_sub = raw_bass = raw_mid = raw_high = raw_amp = 0.0
+            got_frame = False
+            if cfg.get("audio_reactive", True) and cava_proc and cava_proc.stdout:
+                line = cava_proc.stdout.readline()
+                if line:
+                    vals = [int(x) for x in line.strip().rstrip(";").split(";") if x.isdigit()]
+                    if len(vals) >= 12:
+                        norm = [clamp(v / 1000.0, 0.0, 1.0) for v in vals[:16]]
+                        while len(norm) < 16:
+                            norm.append(0.0)
+                        sens = float(cfg["sensitivity"])
+                        bsens = float(cfg["bass_sensitivity"])
+                        # TRUE MONO low->high bands:
+                        #   0..2  = sub/kick (40–130 Hz)
+                        #   0..4  = bass     (40–250 Hz)
+                        #   5..10 = mids     (250–3.2 kHz)
+                        #  11..15 = highs    (3.2–15 kHz)
+                        raw_sub = clamp((norm[0] * 0.50 + norm[1] * 0.35 + norm[2] * 0.15) * sens * bsens, 0.0, 1.6)
+                        raw_bass = clamp((sum(norm[:5]) / 5.0) * sens * bsens, 0.0, 1.5)
+                        raw_mid = clamp((sum(norm[5:11]) / 6.0) * sens, 0.0, 1.3)
+                        raw_high = clamp((sum(norm[11:]) / 5.0) * sens, 0.0, 1.3)
+                        raw_amp = clamp((sum(norm) / 16.0) * sens, 0.0, 1.2)
+                        bars_16 = [round(clamp(v * sens, 0.0, 1.0), 3) for v in norm]
+                        got_frame = True
+                elif cava_proc.poll() is not None:
+                    start_cava(detect_monitor_source())
+                    time.sleep(0.25)
+            else:
+                time.sleep(1.0 / 60.0)
+                bars_16 = [round(0.28 + 0.18 * math.sin(phase * 0.05 + i * 0.45), 3) for i in range(16)]
+
+            # Snappy attack, silky decay tuned for 60fps
+            smooth = clamp(float(cfg.get("smoothness", 0.55)), 0.15, 1.0)
+            a_up = clamp(0.92 - smooth * 0.36, 0.45, 0.88)
+            a_dn = clamp(0.42 - smooth * 0.24, 0.12, 0.36)
+            if got_frame:
+                s_bass += (raw_bass - s_bass) * (a_up if raw_bass > s_bass else a_dn)
+                s_mid += (raw_mid - s_mid) * (a_up if raw_mid > s_mid else a_dn)
+                s_high += (raw_high - s_high) * (a_up if raw_high > s_high else a_dn)
+                s_amp += (raw_amp - s_amp) * (a_up if raw_amp > s_amp else a_dn)
+            else:
+                s_bass *= 0.88
+                s_mid *= 0.88
+                s_high *= 0.88
+                s_amp *= 0.88
+
+            # Reset tempo estimator IMMEDIATELY on song change
+            tk = watcher.track_key
+            if tk and tk != last_track_key:
+                if last_track_key != "":
+                    tempo.reset()
+                    amp_hist.clear()
+                last_track_key = tk
+
+            # Instant positive sub-bass flux kick detector (always 60fps reactive)
+            sub_flux = max(0.0, raw_sub - prev_sub)
+            prev_sub = raw_sub
+            if sub_flux > 0.11:
+                kick_env = max(kick_env, clamp(sub_flux * 2.5, 0.0, 1.0))
+            kick_env *= math.exp(-dt * 11.0)
+
+            # Proven MIR onset novelty + autocorrelation tempo estimator
+            beat_fired = False
+            beat_react = float(cfg["beat_reactivity"])
+            if got_frame and raw_amp > 0.025:
+                _flux, is_onset = tempo.push_frame(now, norm, dt)
+                if is_onset and (raw_bass > 0.10 or sub_flux > 0.07):
+                    beat_env = clamp(0.70 + 0.30 * raw_bass, 0.0, 1.0) * min(1.5, beat_react)
+                    beat_fired = True
+                    mean_a = sum(amp_hist) / len(amp_hist) if amp_hist else raw_amp
+                    if raw_amp > mean_a * 1.32 and raw_bass > 0.45:
+                        drop_env = clamp(1.0 * min(1.3, beat_react), 0.0, 1.0)
+                amp_hist.append(raw_amp)
+            beat_env *= math.exp(-dt * 7.5)
+            drop_env *= math.exp(-dt * 3.4)
+
+            if raw_amp > 0.02 or raw_bass > 0.025:
+                last_audio_t = now
+                silence_reset_done = False
+            elif (now - last_audio_t) > 3.0 and not silence_reset_done:
+                # Fresh tempo analysis after a long pause / track gap
+                tempo.reset()
+                amp_hist.clear()
+                silence_reset_done = True
+            playing = (not cfg.get("audio_reactive", True)) or (now - last_audio_t) < 1.2
+            bpm = tempo.bpm
+
+            preset = PRESETS[cfg["preset"]]
+            speed = float(cfg["speed"]) * preset["speed_mul"]
+            bpm_factor = (bpm / 124.0) if (bpm >= 60 and playing) else 1.0
+            if cfg.get("audio_reactive", True) and playing:
+                hue_vel = speed * bpm_factor * (18.0 + s_mid * 75.0 + s_high * 120.0 + beat_env * 85.0)
+                ang_vel = speed * bpm_factor * (22.0 + s_mid * 80.0 + kick_env * 145.0 + drop_env * 120.0)
+            elif playing:
+                hue_vel = speed * 38.0
+                ang_vel = speed * 34.0
+            else:
+                hue_vel = speed * 5.0
+                ang_vel = speed * 6.0
+            phase = (phase + hue_vel * dt) % 360.0
+            angle = (angle + ang_vel * dt) % 360.0
+
+            h0, h1 = cached_wp_hues if cfg["preset"] == "wallpaper" else preset["hues"]
+            sat = clamp(preset["sat"] * float(cfg["saturation"]), 0.08, 1.0)
+            if not playing and cfg.get("audio_reactive", True):
+                sat *= 0.58
+
+            if preset["oklch_longer"]:
+                ah1 = phase
+                ah2 = (phase + 170.0 + s_high * 34.0) % 360.0
+            else:
+                drift = math.sin(math.radians(phase)) * preset["hue_drift"] + s_high * 22.0
+                ah1 = (h0 + drift) % 360.0
+                ah2 = (h1 - drift * 0.85) % 360.0
+
+            foc_mul = clamp(float(cfg.get("focused_intensity", 1.0)), 0.5, 1.3)
+            unfoc_mul = clamp(float(cfg.get("unfocused_intensity", 0.36)), 0.0, 0.9)
+            bass_shaped = clamp(s_bass, 0.0, 1.2) ** preset["bass_curve"]
+            if cfg.get("audio_reactive", True) and playing:
+                lum = clamp((preset["base_lum"] - 0.14 + bass_shaped * 0.24 + kick_env * 0.16 + drop_env * 0.14) * foc_mul, 0.34, 0.88)
+            elif playing:
+                lum = clamp(preset["base_lum"] * foc_mul, 0.40, 0.78)
+            else:
+                lum = clamp(preset["base_lum"] * 0.56 * foc_mul, 0.26, 0.46)
+
+            ilum = clamp(0.16 + lum * unfoc_mul * 0.62, 0.12, 0.52)
+            isat = clamp(sat * (0.42 + unfoc_mul * 0.52), 0.10, 0.88)
+
+            c1 = hsl_hex(ah1, sat, lum)
+            c2 = hsl_hex(ah2, sat, clamp(lum + 0.05, 0.36, 0.90))
+            ic1 = hsl_hex(ah1, isat, ilum)
+            ic2 = hsl_hex(ah2, isat, ilum)
+            gc = hsl_hex(ah1, sat, clamp(lum + 0.08, 0.42, 0.86))
+
+            # Punchy visible width pulse on kicks/drops (60fps smooth!)
+            base_w = float(clamp(int(cfg["border_width"]), 1, 5))
+            if cfg.get("audio_reactive", True) and playing:
+                width = base_w + kick_env * 1.45 + drop_env * 1.2 + bass_shaped * 0.45
+            else:
+                width = base_w
+
+            # Two-timescale phosphor physics:
+            #   core_env (~90ms decay) = crisp kick-locked hot rim
+            #   wash_env (~300ms decay) = silky atmospheric wall wash
+            core_target = clamp(kick_env * 1.15 + beat_env * 0.65 + s_bass * 0.38, 0.0, 1.35)
+            wash_target = clamp(s_bass * 0.78 + drop_env * 0.95 + s_amp * 0.35 + beat_env * 0.25, 0.0, 1.35)
+            core_env = max(core_target, core_env * math.exp(-dt * 11.5))
+            wash_env = max(wash_target, wash_env * math.exp(-dt * 3.4))
+
+            # Dual-lobe optical ambient glow
+            glow_mul = float(cfg["glow"])
+            style_id = cfg.get("glow_style", "aura")
+            if style_id not in GLOW_STYLES:
+                style_id = "aura"
+            st = GLOW_STYLES[style_id]
+            base_glow = preset["glow_alpha"] * glow_mul
+            if cfg.get("audio_reactive", True) and playing:
+                # Perceptual S-curve: tasteful presence on soft tracks, dramatic ceiling on drops
+                core_s = math.sqrt(clamp(core_env, 0.0, 1.35))
+                wash_s = clamp(wash_env, 0.0, 1.35) ** 0.85
+                cg = clamp(base_glow * st["core_mul"] * (0.28 + core_s * 0.78), 0.0, 1.0)
+                wg = clamp(base_glow * st["wash_mul"] * (0.16 + wash_s * 0.72), 0.0, 0.85)
+                cb = int(round(clamp(st["core_blur"] * (0.80 + core_s * 0.42) * clamp(glow_mul, 0.4, 1.3), 6, 18)))
+                wb = int(round(clamp(st["wash_blur"] * (0.76 + wash_s * 0.48) * clamp(glow_mul, 0.4, 1.3), 12, 48)))
+                crest = round(clamp(st["crest"] + kick_env * 0.14 + s_high * 0.12, 0.05, 0.42), 3)
+            else:
+                cg = clamp(base_glow * st["core_mul"] * 0.24, 0.0, 0.50)
+                wg = clamp(base_glow * st["wash_mul"] * 0.14, 0.0, 0.30)
+                cb = int(st["core_blur"])
+                wb = int(st["wash_blur"])
+                crest = round(st["crest"] * 0.6, 3)
+
+            ga = cg
+            gs = float(wb)
+
+            # Main border opacity user control
+            b_opacity = clamp(float(cfg.get("border_opacity", 0.90)), 0.08, 1.0)
+
+            # Emit 60fps frame directly to Quickshell overlay stdout
+            frame = {
+                "playing": playing,
+                "c1": c1,
+                "c2": c2,
+                "ic1": ic1,
+                "ic2": ic2,
+                "gc": gc,
+                "a": round(angle, 1),
+                "w": round(width, 2),
+                "o": round(b_opacity, 3),
+                "ga": round(ga, 3),
+                "gs": round(gs, 1),
+                "cg": round(cg, 3),
+                "wg": round(wg, 3),
+                "cb": cb,
+                "wb": wb,
+                "cr": crest,
+                "b": round(clamp(s_bass, 0.0, 1.0), 3),
+                "k": round(clamp(kick_env, 0.0, 1.0), 3),
+                "d": round(clamp(drop_env, 0.0, 1.0), 3),
+                "u": round(unfoc_mul, 2),
+            }
+            try:
+                sys.stdout.write(json.dumps(frame) + "\n")
+                sys.stdout.flush()
+            except BrokenPipeError:
+                break
+
+            # Write status.json at ~16fps for the DMS bar pill & Control Center popout
+            if (now - last_status) >= 0.06 or beat_fired:
+                write_status({
+                    "enabled": True,
+                    "playing": playing,
+                    "preset": cfg["preset"],
+                    "bpm": int(round(bpm)) if bpm > 0 else 0,
+                    "bpm_conf": round(tempo.confidence, 2),
+                    "beat": beat_env > 0.30 or kick_env > 0.40,
+                    "drop": drop_env > 0.32,
+                    "bass": round(clamp(s_bass, 0.0, 1.0), 3),
+                    "kick": round(clamp(kick_env, 0.0, 1.0), 3),
+                    "mid": round(clamp(s_mid, 0.0, 1.0), 3),
+                    "high": round(clamp(s_high, 0.0, 1.0), 3),
+                    "amp": round(clamp(s_amp, 0.0, 1.0), 3),
+                    "bars": bars_16,
+                    "accent": c1,
+                    "accent2": c2,
+                })
+                last_status = now
+    finally:
+        watcher.stop()
+        stop_cava()
+        write_status(idle_status(cfg))
+
+
+def cmd_on() -> None:
+    cfg = load_cfg()
+    cfg["enabled"] = True
+    save_cfg(cfg)
+    write_vibe_kdl(True)
+    if get_running_pid() is None:
+        os.makedirs(STATE_DIR, exist_ok=True)
+        proc = subprocess.Popen(
+            ["dms", "qs", "-p", OVERLAY_DIR],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            stdin=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+        atomic_write(PID_PATH, str(proc.pid))
+
+
+def cmd_off() -> None:
+    cfg = load_cfg()
+    cfg["enabled"] = False
+    save_cfg(cfg)
+    pid = get_running_pid()
+    if pid is not None:
+        try:
+            os.killpg(pid, signal.SIGTERM)
+        except Exception:
+            try:
+                os.kill(pid, signal.SIGTERM)
+            except OSError:
+                pass
+        for _ in range(15):
+            if get_running_pid() is None:
+                break
+            time.sleep(0.08)
+    try:
+        if os.path.isfile(PID_PATH):
+            os.unlink(PID_PATH)
+    except Exception:
+        pass
+    write_vibe_kdl(False)
+    write_status(idle_status(cfg))
+
+
+def cmd_status() -> None:
+    cfg = load_cfg()
+    running = get_running_pid() is not None
+    status = {}
+    if os.path.isfile(STATUS_PATH):
+        try:
+            status = json.load(open(STATUS_PATH))
+        except Exception:
+            pass
+    out = {
+        "enabled": bool(cfg.get("enabled", False) and running),
+        "playing": bool(status.get("playing", False)),
+        "bpm": int(status.get("bpm", 0)),
+        "beat": bool(status.get("beat", False)),
+        "drop": bool(status.get("drop", False)),
+        "bass": float(status.get("bass", 0.0)),
+        "kick": float(status.get("kick", 0.0)),
+        "mid": float(status.get("mid", 0.0)),
+        "high": float(status.get("high", 0.0)),
+        "amp": float(status.get("amp", 0.0)),
+        "bars": status.get("bars", [0.0] * 16),
+        "accent": status.get("accent", "#86c9da"),
+        "accent2": status.get("accent2", "#bb8edc"),
+        "config": cfg,
+        "presets": [{"id": k, "label": v["label"]} for k, v in PRESETS.items()],
+    }
+    print(json.dumps(out))
+
+
+def cmd_set(key: str, raw_val: str) -> None:
+    cfg = load_cfg()
+    if key not in DEFAULT_CFG:
+        sys.exit(f"Unknown key: {key}")
+    if isinstance(DEFAULT_CFG[key], bool):
+        cfg[key] = raw_val.lower() in ("1", "true", "on", "yes")
+    elif isinstance(DEFAULT_CFG[key], int):
+        cfg[key] = int(float(raw_val))
+    elif isinstance(DEFAULT_CFG[key], float):
+        cfg[key] = round(float(raw_val), 3)
+    else:
+        cfg[key] = raw_val
+    save_cfg(cfg)
+    if key == "enabled":
+        cmd_on() if cfg["enabled"] else cmd_off()
+
+
+def main() -> None:
+    if len(sys.argv) < 2:
+        sys.exit("Usage: luma-vibe {toggle|on|off|status|set <k> <v>|preset <id>|stream}")
+    cmd = sys.argv[1]
+    if cmd == "toggle":
+        cmd_off() if (get_running_pid() is not None and load_cfg().get("enabled")) else cmd_on()
+    elif cmd == "on":
+        cmd_on()
+    elif cmd == "off":
+        cmd_off()
+    elif cmd == "status":
+        cmd_status()
+    elif cmd == "set" and len(sys.argv) >= 4:
+        cmd_set(sys.argv[2], sys.argv[3])
+    elif cmd == "preset" and len(sys.argv) >= 3:
+        if sys.argv[2] not in PRESETS:
+            sys.exit(f"Unknown preset: {sys.argv[2]}")
+        cmd_set("preset", sys.argv[2])
+    elif cmd == "stream":
+        run_stream()
+    elif cmd == "daemon":
+        # Legacy entrypoint shim in case anything invokes `daemon`
+        run_stream()
+    else:
+        sys.exit(f"Invalid command: {sys.argv[1:]}")
+
+
+if __name__ == "__main__":
+    main()

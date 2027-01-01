@@ -1,0 +1,325 @@
+#!/usr/bin/env python3
+"""
+Passive 4/5-finger pinch listener for Niri Mission Control (Overview).
+Reads raw Linux evdev multitouch slots (ABS_MT_*) read-only — never grabs
+or conflicts with Niri's native 3/4-finger swipe gestures, and avoids
+libinput's 4-finger cap and swipe-vs-pinch misclassification on Apple T2
+trackpads.
+
+  4/5-finger pinch IN  (spread shrinks) -> open-overview
+  4/5-finger pinch OUT (spread expands) -> close-overview
+
+Requires user to be in the `input` group: sudo usermod -aG input "$USER"
+"""
+import fcntl
+import glob
+import math
+import os
+import struct
+import subprocess
+import sys
+import time
+
+MIN_FINGERS = 4
+PINCH_IN_RATIO = 0.86
+PINCH_OUT_RATIO = 1.15
+MIN_DELTA_MM = 3.5
+SETTLE_FRAMES = 2
+COOLDOWN_SEC = 0.30
+
+EV_SYN = 0x00
+EV_KEY = 0x01
+EV_ABS = 0x03
+SYN_REPORT = 0
+SYN_DROPPED = 3
+
+ABS_MT_SLOT = 0x2F
+ABS_MT_POSITION_X = 0x35
+ABS_MT_POSITION_Y = 0x36
+ABS_MT_TRACKING_ID = 0x39
+
+BTN_TOOL_QUADTAP = 0x14F
+
+EVENT_STRUCT = struct.Struct("llHHi")
+
+
+def log(msg: str) -> None:
+    print(f"[t2-pinch-overview] {msg}", file=sys.stderr, flush=True)
+
+
+def eviocgbit(ev_type: int, size: int) -> int:
+    return 0x80000000 | (size << 16) | (ord("E") << 8) | (0x20 + ev_type)
+
+
+def eviocgabs(code: int) -> int:
+    return 0x80184540 + code
+
+
+def eviocgname(size: int) -> int:
+    return 0x80000000 | (size << 16) | (ord("E") << 8) | 0x06
+
+
+def has_bit(buf: bytes, bit: int) -> bool:
+    idx = bit // 8
+    return idx < len(buf) and bool(buf[idx] & (1 << (bit % 8)))
+
+
+def find_trackpad() -> tuple[str, str, float, float] | None:
+    best = None
+    for path in sorted(glob.glob("/dev/input/event*")):
+        try:
+            fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+        except OSError:
+            continue
+        try:
+            evbits = fcntl.ioctl(fd, eviocgbit(0, 8), bytes(8))
+            if not has_bit(evbits, EV_ABS) or not has_bit(evbits, EV_KEY):
+                continue
+            absbits = fcntl.ioctl(fd, eviocgbit(EV_ABS, 8), bytes(8))
+            keybits = fcntl.ioctl(fd, eviocgbit(EV_KEY, 96), bytes(96))
+            if not (
+                has_bit(absbits, ABS_MT_SLOT)
+                and has_bit(absbits, ABS_MT_POSITION_X)
+                and has_bit(absbits, ABS_MT_POSITION_Y)
+                and has_bit(absbits, ABS_MT_TRACKING_ID)
+                and has_bit(keybits, BTN_TOOL_QUADTAP)
+            ):
+                continue
+            nbuf = bytearray(256)
+            nlen = fcntl.ioctl(fd, eviocgname(len(nbuf)), nbuf)
+            name = bytes(nbuf[:nlen]).split(b"\x00", 1)[0].decode("utf-8", "replace")
+            _, _, _, _, _, res_x = struct.unpack("6i", fcntl.ioctl(fd, eviocgabs(ABS_MT_POSITION_X), bytes(24)))
+            _, _, _, _, _, res_y = struct.unpack("6i", fcntl.ioctl(fd, eviocgabs(ABS_MT_POSITION_Y), bytes(24)))
+            rx = float(res_x) if res_x > 0 else 100.0
+            ry = float(res_y) if res_y > 0 else 100.0
+            if "Trackpad" in name or "Touchpad" in name:
+                return (path, name, rx, ry)
+            if best is None:
+                best = (path, name, rx, ry)
+        except OSError:
+            continue
+        finally:
+            os.close(fd)
+    return best
+
+
+def get_niri_env() -> dict[str, str]:
+    env = os.environ.copy()
+    sock = env.get("NIRI_SOCKET", "")
+    if sock and os.path.exists(sock):
+        return env
+    runtime_dir = env.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    candidates = sorted(
+        glob.glob(os.path.join(runtime_dir, "niri.*.sock")),
+        key=os.path.getmtime,
+        reverse=True,
+    )
+    if candidates:
+        env["NIRI_SOCKET"] = candidates[0]
+    return env
+
+
+def run_niri(action: str) -> None:
+    res = subprocess.run(
+        ["niri", "msg", "action", action],
+        env=get_niri_env(),
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        text=True,
+        check=False,
+    )
+    if res.returncode != 0:
+        err = (res.stderr or "").strip()
+        log(f"niri action '{action}' failed (rc={res.returncode}): {err}")
+    else:
+        log(f"triggered '{action}'")
+
+
+def spread_stats(points: list[tuple[float, float]]) -> tuple[float, float, float]:
+    n = len(points)
+    cx = sum(p[0] for p in points) / n
+    cy = sum(p[1] for p in points) / n
+    r = sum(math.hypot(p[0] - cx, p[1] - cy) for p in points) / n
+    return cx, cy, r
+
+
+def seed_active_slots(fd: int, rx: float, ry: float) -> tuple[int, dict[int, list[float]]]:
+    cur_slot = 0
+    try:
+        cur_slot = struct.unpack("6i", fcntl.ioctl(fd, eviocgabs(ABS_MT_SLOT), bytes(24)))[0]
+    except OSError:
+        pass
+    return cur_slot, {}
+
+
+def monitor(path: str, name: str, rx: float, ry: float) -> None:
+    env = get_niri_env()
+    log(
+        f"listening on {path} ({name}, res={rx:.0f}x{ry:.0f}/mm, "
+        f"min_fingers={MIN_FINGERS}, in<={PINCH_IN_RATIO}, out>={PINCH_OUT_RATIO}, "
+        f"min_delta={MIN_DELTA_MM}mm, socket={env.get('NIRI_SOCKET', 'MISSING')})"
+    )
+
+    with open(path, "rb", buffering=0) as f:
+        cur_slot, slots = seed_active_slots(f.fileno(), rx, ry)
+        in_gesture = False
+        gesture_fingers = 0
+        max_fingers = 0
+        settle_count = 0
+        base_r = 0.0
+        base_c = (0.0, 0.0)
+        min_r = 0.0
+        max_r = 0.0
+        max_move = 0.0
+        fired = False
+        last_fire = 0.0
+
+        def reset_gesture(log_end: bool) -> None:
+            nonlocal in_gesture, gesture_fingers, max_fingers, settle_count
+            nonlocal base_r, min_r, max_r, max_move, fired
+            if log_end and in_gesture and base_r > 0:
+                log(
+                    f"gesture end (fingers={max_fingers}, base_r={base_r:.1f}mm, "
+                    f"r={min_r:.1f}..{max_r:.1f}mm, ratio={min_r/base_r:.2f}..{max_r/base_r:.2f}, "
+                    f"move={max_move:.1f}mm, fired={fired})"
+                )
+            in_gesture = False
+            gesture_fingers = 0
+            max_fingers = 0
+            settle_count = 0
+            base_r = 0.0
+            min_r = 0.0
+            max_r = 0.0
+            max_move = 0.0
+            fired = False
+
+        while True:
+            data = f.read(EVENT_STRUCT.size * 64)
+            if not data:
+                break
+            n = len(data) - (len(data) % EVENT_STRUCT.size)
+            for off in range(0, n, EVENT_STRUCT.size):
+                _, _, ev_type, code, value = EVENT_STRUCT.unpack_from(data, off)
+                if ev_type == EV_ABS:
+                    if code == ABS_MT_SLOT:
+                        cur_slot = value
+                    elif code == ABS_MT_TRACKING_ID:
+                        if value == -1:
+                            slots.pop(cur_slot, None)
+                        else:
+                            slots[cur_slot] = [0.0, 0.0, False, False]  # x, y, has_x, has_y
+                    elif code == ABS_MT_POSITION_X:
+                        s = slots.get(cur_slot)
+                        if s is None:
+                            s = [value / rx, 0.0, True, False]
+                            slots[cur_slot] = s
+                        else:
+                            s[0] = value / rx
+                            s[2] = True
+                    elif code == ABS_MT_POSITION_Y:
+                        s = slots.get(cur_slot)
+                        if s is None:
+                            s = [0.0, value / ry, False, True]
+                            slots[cur_slot] = s
+                        else:
+                            s[1] = value / ry
+                            s[3] = True
+                elif ev_type == EV_SYN:
+                    if code == SYN_DROPPED:
+                        slots.clear()
+                        reset_gesture(False)
+                        continue
+                    if code != SYN_REPORT:
+                        continue
+
+                    pts = [(s[0], s[1]) for s in slots.values() if s[2] and s[3]]
+                    count = len(pts)
+
+                    if count < MIN_FINGERS:
+                        if in_gesture:
+                            reset_gesture(True)
+                        continue
+
+                    cx, cy, r = spread_stats(pts)
+                    if not in_gesture:
+                        in_gesture = True
+                        gesture_fingers = count
+                        max_fingers = count
+                        settle_count = 1
+                        base_r = r
+                        base_c = (cx, cy)
+                        min_r = r
+                        max_r = r
+                        max_move = 0.0
+                        fired = False
+                        continue
+
+                    if count > max_fingers:
+                        max_fingers = count
+
+                    # If finger count changed before firing (e.g. 4th then 5th finger landed),
+                    # re-baseline so adding/removing a finger never looks like a fake pinch.
+                    if count != gesture_fingers and not fired:
+                        gesture_fingers = count
+                        settle_count = 1
+                        base_r = r
+                        base_c = (cx, cy)
+                        min_r = r
+                        max_r = r
+                        max_move = 0.0
+                        continue
+
+                    if settle_count < SETTLE_FRAMES:
+                        settle_count += 1
+                        base_r = r
+                        base_c = (cx, cy)
+                        min_r = r
+                        max_r = r
+                        continue
+
+                    if base_r < 5.0:
+                        continue
+
+                    if r < min_r:
+                        min_r = r
+                    if r > max_r:
+                        max_r = r
+                    mv = math.hypot(cx - base_c[0], cy - base_c[1])
+                    if mv > max_move:
+                        max_move = mv
+
+                    if fired:
+                        continue
+
+                    now = time.monotonic()
+                    if (now - last_fire) < COOLDOWN_SEC:
+                        continue
+
+                    ratio = r / base_r
+                    delta = r - base_r
+                    if ratio <= PINCH_IN_RATIO and delta <= -MIN_DELTA_MM:
+                        run_niri("open-overview")
+                        fired = True
+                        last_fire = now
+                    elif ratio >= PINCH_OUT_RATIO and delta >= MIN_DELTA_MM:
+                        run_niri("close-overview")
+                        fired = True
+                        last_fire = now
+
+
+def main() -> int:
+    while True:
+        dev = find_trackpad()
+        if dev is None:
+            log("no multitouch trackpad found; retrying in 3s")
+            time.sleep(3)
+            continue
+        try:
+            monitor(*dev)
+        except OSError as exc:
+            log(f"device error ({exc}); re-opening in 2s")
+            time.sleep(2)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,11 @@
+{
+    "id": "t2GpuSwitch",
+    "name": "T2 GPU Switch",
+    "description": "Toggle T2 MacBook Pro EFI GPU preference between iGPU (Intel) and dGPU (AMD)",
+    "version": "1.0.0",
+    "license": "MIT",
+    "author": "local",
+    "icon": "memory",
+    "component": "./T2GpuSwitchWidget.qml",
+    "requires_dms": ">=2.0.0"
+}

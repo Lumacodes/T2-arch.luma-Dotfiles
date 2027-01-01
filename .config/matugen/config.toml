@@ -1,0 +1,6 @@
+[config]
+
+[templates.ghostty_harmonized]
+input_path = '~/.config/matugen/templates/ghostty-seed.json'
+output_path = '~/.cache/dms/ghostty-seed.json'
+post_hook = '/home/luma/.local/bin/ghostty-harmonize ~/.cache/dms/ghostty-seed.json'

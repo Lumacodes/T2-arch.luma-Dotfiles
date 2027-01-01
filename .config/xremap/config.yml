@@ -1,0 +1,88 @@
+# xremap config — System-wide macOS ⌘ / ⌥ shortcuts on niri (T2 MacBookPro16,1)
+# Requires: xremap-niri-bin (native niri active-window IPC)
+#
+# Physical keys: ⌃ = Ctrl | ⌥ = Alt | ⌘ = Super
+# Terminals are excluded so Ghostty keeps its native super+* binds and Unix Ctrl+C.
+
+keymap:
+  - name: macOS Command shortcuts (GUI apps)
+    application:
+      not:
+        - com.mitchellh.ghostty
+        - Alacritty
+        - kitty
+        - foot
+        - org.wezfurlong.wezterm
+        - gnome-terminal-server
+    remap:
+      # Clipboard, undo & selection
+      Super-c: C-c
+      Super-v: C-v
+      Super-x: C-x
+      Super-z: C-z
+      Super-Shift-z: C-Shift-z
+      Super-a: C-a
+
+      # Find, save, print, open, reload, focus URL bar
+      Super-f: C-f
+      Super-g: C-g
+      Super-Shift-g: C-Shift-g
+      Super-s: C-s
+      Super-Shift-s: C-Shift-s
+      Super-p: C-p
+      Super-Shift-p: C-Shift-p
+      Super-o: C-o
+      Super-r: C-r
+      Super-Shift-r: C-Shift-r
+      Super-l: C-l
+      Super-k: C-k
+      Super-d: C-d
+      Super-b: C-b
+      Super-i: C-i
+      Super-u: C-u
+      Super-y: C-y
+      Super-h: C-h
+      Super-m: C-m
+      Super-Slash: C-Slash
+      Super-Comma: C-Comma
+
+      # Tabs & windows (Super+Q stays niri close-window)
+      Super-t: C-t
+      Super-Shift-t: C-Shift-t
+      Super-w: C-w
+      Super-Shift-w: C-Shift-w
+      Super-n: C-n
+      Super-Shift-n: C-Shift-n
+      Super-Shift-LeftBrace: C-Shift-Tab
+      Super-Shift-RightBrace: C-Tab
+      Super-LeftBrace: Alt-Left
+      Super-RightBrace: Alt-Right
+      Super-1: C-1
+      Super-2: C-2
+      Super-3: C-3
+      Super-4: C-4
+      Super-5: C-5
+      Super-6: C-6
+      Super-7: C-7
+      Super-8: C-8
+      Super-9: C-9
+
+      # Zoom
+      Super-Equal: C-Equal
+      Super-Minus: C-Minus
+      Super-0: C-0
+
+      # macOS line & document navigation
+      # (Note: Super+Shift+Arrows stay bound in niri to resize windows)
+      Super-Left: Home
+      Super-Right: End
+      Super-Up: C-Home
+      Super-Down: C-End
+      Super-BackSpace: [Shift-Home, BackSpace]
+
+      # macOS Option word navigation & deletion
+      Alt-Left: C-Left
+      Alt-Right: C-Right
+      Alt-Shift-Left: C-Shift-Left
+      Alt-Shift-Right: C-Shift-Right
+      Alt-BackSpace: C-BackSpace

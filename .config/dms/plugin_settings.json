@@ -1,0 +1,11 @@
+{
+  "dankActions": {
+    "enabled": false
+  },
+  "t2GpuSwitch": {
+    "enabled": true
+  },
+  "lumaMediaVibe": {
+    "enabled": true
+  }
+}
